@@ -1,4 +1,5 @@
 import nodemailer, { Transporter } from "nodemailer";
+import { INVITATION_ACCEPTANCE_PATH } from "../config/invitation";
 
 export interface InvitationEmail {
     to: string;
@@ -43,12 +44,12 @@ function createTransport(): Transporter {
 export class SmtpEmailService implements EmailService {
     async sendInvitationEmail(invitation: InvitationEmail): Promise<void> {
         const from = requiredEnv("SMTP_FROM");
-        const acceptanceUrl = requiredEnv("INVITATION_ACCEPT_URL");
+        const frontendBaseUrl = requiredEnv("URL_BASE_FRONTEND");
         let url: URL;
         try {
-            url = new URL(acceptanceUrl);
+            url = new URL(INVITATION_ACCEPTANCE_PATH, frontendBaseUrl);
         } catch {
-            throw new Error("Invalid email configuration: INVITATION_ACCEPT_URL must be an absolute URL");
+            throw new Error("Invalid email configuration: URL_BASE_FRONTEND must be an absolute URL");
         }
         url.searchParams.set("token", invitation.token);
 

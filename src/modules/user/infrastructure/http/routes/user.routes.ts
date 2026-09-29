@@ -13,6 +13,8 @@ const authController = new AuthController();
 router.post("/login", authController.login);
 router.post("/register", validateUserRegister, authController.register);
 router.post("/invitaciones", authenticate, resolveScope, authController.createInvitation);
+router.post("/invitaciones/validar", authController.validateInvitation);
+router.post("/invitaciones/aceptar", authController.acceptInvitation);
 router.get("/me", authenticate, authController.me);
 router.post("/switch-profile", authenticate, authController.switchProfile);
 router.get("/users", authenticate, resolveScope, authController.getUsers);

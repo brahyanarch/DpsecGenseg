@@ -42,7 +42,10 @@ export class UserMapper {
                 cTipoRol: a.rol.cTipoRol
             })),
             (raw.perfiles || []).map((a: any) => ({ id: a.idUsuarioUni, permissions: (a.rol.detallePermisos || []).map((d: any) => ({ idPermiso: d.permiso.idPermiso, cNombrePermiso: d.permiso.cNombrePermiso })) })),
-            (raw.asignacionesSistema || []).map((a: any) => ({ id: a.idUsuarioSistema, permissions: (a.rol.detallePermisos || []).map((d: any) => ({ idPermiso: d.permiso.idPermiso, cNombrePermiso: d.permiso.cNombrePermiso })) }))
+            (raw.asignacionesSistema || []).map((a: any) => ({ id: a.idUsuarioSistema, permissions: (a.rol.detallePermisos || []).map((d: any) => ({ idPermiso: d.permiso.idPermiso, cNombrePermiso: d.permiso.cNombrePermiso })) })),
+            raw.cDni,
+            raw.cAPaterno,
+            raw.cAMaterno
         );
     }
 
@@ -63,6 +66,9 @@ export class UserMapper {
             cEmail: user.getEmail(),
             cPassword: user.getCPassword(),
             cNombre: user.getNombre(),
+            cDni: user.getCDni(),
+            cAPaterno: user.getCAPaterno(),
+            cAMaterno: user.getCAMaterno(),
             // idActiveProfile: user.getIdActiveProfile(),
             // Nota: Si tu tabla 'users' requiere nFailedAttempts por defecto, 
             // agrégalo aquí o deja que Prisma lo gestione si tiene default en el schema.

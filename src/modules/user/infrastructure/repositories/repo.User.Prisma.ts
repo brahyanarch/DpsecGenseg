@@ -42,12 +42,20 @@ export class repoUserPrisma implements portUserRepository {
         return userDb ? UserMapper.toDomain(userDb) : null;
     }
 
-   async save(user: entUser): Promise<number> {
+    async save(user: entUser): Promise<number> {
         const userData = UserMapper.toPersistence(user);
-        const createdUser = await prisma.user.create({
-            data: userData
-        });
-        return createdUser.idUser;
+        try {
+            const createdUser = await prisma.user.create({ data: userData });
+            return createdUser.idUser;
+        } catch (error) {
+            if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
+                const target = "meta" in error && typeof error.meta === "object" && error.meta !== null && "target" in error.meta ? error.meta.target : undefined;
+                if ((Array.isArray(target) && target.includes("cDni")) || (typeof target === "string" && target.includes("cDni"))) {
+                    throw new appError("USER_DNI_CONFLICT", "El DNI ya está registrado", "A user already exists for this DNI", true);
+                }
+            }
+            throw error;
+        }
     }
 
     async updateFailedAttempts(idUser: number, attempts: number, date: Date | null): Promise<void> {

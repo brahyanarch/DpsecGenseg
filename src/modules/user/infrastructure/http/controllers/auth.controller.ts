@@ -17,6 +17,69 @@ import { AssignRoleDTO } from "../dto/dto.AssignRole";
 
 import { appError } from "../../../domain/exceptions/app.Error";
 import { useCreateInvitation } from "../../../aplication/useCases/auth/use.CreateInvitation";
+import { issueInvitationRegistrationToken, useInvitationRegistration } from "../../../aplication/useCases/auth/use.InvitationRegistration";
+
+type InvitationAcceptanceRequest = {
+    token: string;
+    cPassword: string;
+    cPasswordConfirm: string;
+    cNombre: string;
+    cDni?: string;
+    cAPaterno?: string;
+    cAMaterno?: string;
+};
+
+type InvitationRegistrationRequest = Omit<InvitationAcceptanceRequest, "cPasswordConfirm">;
+
+const invitationRequestError = (message: string): appError =>
+    new appError("INVITATION_REQUEST_INVALID", message, message, true);
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === "object" && value !== null && !Array.isArray(value);
+
+const validateInvitationTokenRequest = (body: unknown): string => {
+    if (!isRecord(body) || Object.keys(body).some(key => key !== "token")) {
+        throw invitationRequestError("Only a token is allowed");
+    }
+    if (typeof body.token !== "string" || !body.token.trim()) {
+        throw invitationRequestError("A nonblank token is required");
+    }
+    return body.token;
+};
+
+const validateInvitationAcceptanceRequest = (body: unknown): InvitationRegistrationRequest => {
+    const allowedKeys = ["token", "cPassword", "cPasswordConfirm", "cNombre", "cDni", "cAPaterno", "cAMaterno"];
+    if (!isRecord(body)) throw invitationRequestError("Invitation acceptance data must be an object");
+    if (Object.keys(body).some(key => !allowedKeys.includes(key))) {
+        throw invitationRequestError("Invitation acceptance contains an unsupported field");
+    }
+    if (typeof body.token !== "string" || !body.token.trim()) {
+        throw invitationRequestError("A nonblank token is required");
+    }
+    if (typeof body.cPassword !== "string" || body.cPassword.length < 5) {
+        throw invitationRequestError("Password must contain at least 5 characters");
+    }
+    if (typeof body.cPasswordConfirm !== "string") {
+        throw invitationRequestError("Password confirmation is required");
+    }
+    if (body.cPasswordConfirm !== body.cPassword) {
+        throw new appError("INVITATION_PASSWORD_MISMATCH", "Password confirmation does not match", "Invitation password confirmation mismatch", true);
+    }
+    if (typeof body.cNombre !== "string" || !body.cNombre.trim()) {
+        throw invitationRequestError("A nonblank name is required");
+    }
+    for (const field of ["cDni", "cAPaterno", "cAMaterno"] as const) {
+        if (body[field] !== undefined && typeof body[field] !== "string") {
+            throw invitationRequestError(`${field} must be a string`);
+        }
+    }
+    if (typeof body.cDni === "string" && body.cDni.trim() !== "" && !/^\d{8}$/.test(body.cDni.trim())) {
+        throw invitationRequestError("DNI must contain exactly 8 digits");
+    }
+
+    const { cPasswordConfirm: _confirmation, ...registrationData } = body as unknown as InvitationAcceptanceRequest;
+    return registrationData;
+};
 
 export class AuthController {
     // Declaramos los casos de uso como propiedades privadas
@@ -31,6 +94,7 @@ export class AuthController {
     private readonly _switchProfileUseCase: useSwitchProfile;
     private readonly _getUsersUseCase: useGetUsers;
     private readonly _createInvitationUseCase = new useCreateInvitation();
+    private readonly _invitationRegistrationUseCase = new useInvitationRegistration();
 
     constructor() {
         // Centralizamos la creación de dependencias aquí
@@ -64,12 +128,15 @@ export class AuthController {
 
     public register = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
-            const { cEmail, cPassword, cNombre } = req.body;
-            console.log("Datos recibidos para registro:", { cEmail, cPassword, cNombre });
-            const result = await this._registerUseCase.execute(cEmail, cPassword, cNombre);
+            const { cEmail, cPassword, cNombre, cDni, cAPaterno, cAMaterno } = req.body;
+            const result = await this._registerUseCase.execute(cEmail, cPassword, cNombre, cDni, cAPaterno, cAMaterno);
 
             res.status(201).json({ nSuccess: true, data: result });
         } catch (error) {
+            if (error instanceof appError && error.cCode === "USER_DNI_CONFLICT") {
+                res.status(409).json({ nSuccess: false, error: { cCode: error.cCode, cMessage: error.cUserMessage } });
+                return;
+            }
             next(error);
         }
     };
@@ -87,6 +154,44 @@ export class AuthController {
             next(error);
         }
     };
+
+    public validateInvitation = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+        try {
+            const token = validateInvitationTokenRequest(req.body);
+            const data = await this._invitationRegistrationUseCase.validate(token);
+            res.status(200).json({ nSuccess: true, data });
+        } catch (error) {
+            this.respondInvitationError(error, res, next);
+        }
+    };
+
+    public acceptInvitation = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+        try {
+            const registrationData = validateInvitationAcceptanceRequest(req.body);
+            const result = await this._invitationRegistrationUseCase.accept(registrationData);
+            const token = issueInvitationRegistrationToken(result);
+            res.status(201).json({ idUser: result.idUser, token, message: "Registration completed successfully" });
+        } catch (error) {
+            this.respondInvitationError(error, res, next);
+        }
+    };
+
+    private respondInvitationError(error: unknown, res: Response, next: NextFunction): void {
+        if (error instanceof appError && (error.cCode === "INVITATION_REQUEST_INVALID" || error.cCode === "INVITATION_PASSWORD_MISMATCH")) {
+            res.status(400).json({ nSuccess: false, error: { cCode: error.cCode, cMessage: error.cUserMessage } });
+            return;
+        }
+        if (error instanceof appError && error.cCode.startsWith("INVITATION_TOKEN_")) {
+            const status = error.cCode.endsWith("INVALID") ? 404 : error.cCode.endsWith("USED") ? 409 : 410;
+            res.status(status).json({ nSuccess: false, error: { cCode: error.cCode, cMessage: error.cUserMessage } });
+            return;
+        }
+        if (error instanceof appError && (error.cCode === "USER_DNI_CONFLICT" || error.cCode === "USER_EMAIL_CONFLICT")) {
+            res.status(409).json({ nSuccess: false, error: { cCode: error.cCode, cMessage: error.cUserMessage } });
+            return;
+        }
+        next(error);
+    }
 
     public assignRole = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {

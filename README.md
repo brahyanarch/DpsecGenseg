@@ -16,6 +16,6 @@ Configure these environment variables to send invitation emails through SMTP:
 - `SMTP_USER`: SMTP username.
 - `SMTP_PASSWORD`: SMTP password.
 - `SMTP_FROM`: sender address (optionally a display name and address).
-- `INVITATION_ACCEPT_URL`: absolute frontend URL that accepts the `token` query parameter.
+- `URL_BASE_FRONTEND`: absolute frontend base URL used to build invitation links. The acceptance page path is defined in code as `/aceptar-invitacion`; change `INVITATION_ACCEPTANCE_PATH` in `src/shared/config/invitation.ts` to update it independently.
 
 Invitation records are committed before the email is sent. If email delivery fails, the API reports a failure while the invitation remains persisted; there is currently no automatic retry.

@@ -46,7 +46,10 @@ export class entUser {
         private readonly _dLastFailedAttempt: Date | null = null,
         private readonly _asignacionesSistema: AsignacionSistema[] = [],
         private readonly _profilePermissions: { id: number; permissions: Permission[] }[] = [],
-        private readonly _systemPermissions: { id: number; permissions: Permission[] }[] = []
+        private readonly _systemPermissions: { id: number; permissions: Permission[] }[] = [],
+        private readonly _cDni: string | null = null,
+        private readonly _cAPaterno: string | null = null,
+        private readonly _cAMaterno: string | null = null
     ) {}
 
     // ESTÁNDAR: Métodos de acceso (Getters explícitos)
@@ -54,6 +57,9 @@ export class entUser {
     public getEmail(): string { return this._cEmail; }
     public getNombre(): string | null { return this._cNombre; }
     public getCPassword(): string | null { return this._cPassword; }
+    public getCDni(): string | null { return this._cDni; }
+    public getCAPaterno(): string | null { return this._cAPaterno; }
+    public getCAMaterno(): string | null { return this._cAMaterno; }
     public getIdActiveProfile(): number | null { return this._idActiveProfile; }
     public isVigente(): boolean { return this._lVigente; }
     public isActivo(): boolean { return this._lActivo; }
