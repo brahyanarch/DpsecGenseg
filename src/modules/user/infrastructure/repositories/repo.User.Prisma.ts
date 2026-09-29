@@ -2,14 +2,14 @@
 import { prisma } from "../../../../shared/database/prisma.client";
 import { portUserRepository } from "../../domain/repositories/port.User.Repository";
 import { entUser } from "../../domain/entities/ent.User";
-import { UserMapper } from "../mappers/User.Mapper"; 
+import { UserMapper } from "../mappers/User.Mapper";
 import { AssignRoleDTO } from "../http/dto/dto.AssignRole";
 import { appError } from "../../domain/exceptions/app.Error";
 import { SecurityContext } from "../../../../shared/types/security";
 import { UserFilter } from "../../../../shared/types/user-filter";
 
 export class repoUserPrisma implements portUserRepository {
-    
+
     async findByEmail(cEmail: string): Promise<entUser | null> {
         const userDb = await prisma.user.findUnique({
             where: { cEmail: cEmail, lVigente: true },
@@ -25,15 +25,15 @@ export class repoUserPrisma implements portUserRepository {
         const userDb = await prisma.user.findUnique({
             where: { idUser: id, lActivo: true, lVigente: true },
             include: {
-                perfiles: { 
-                    include: { 
-                        rol: { 
-                            include: { 
+                perfiles: {
+                    include: {
+                        rol: {
+                            include: {
                                 detallePermisos: { include: { permiso: true }, where: { lVigente: true, lActivo: true, permiso: { lVigente: true, lActivo: true, cTipoRol: "UNIVERSIDAD" } } }
-                            } 
-                        }, 
-                        oficina: true 
-                    }, 
+                            }
+                        },
+                        oficina: true
+                    },
                     where: { lVigente: true, lActivo: true, OR: [{ dExpiresAt: null }, { dExpiresAt: { gt: new Date() } }], rol: { lActivo: true, lVigente: true, cTipoRol: "UNIVERSIDAD" } }
                 },
                 asignacionesSistema: { where: { lVigente: true, lActivo: true, rol: { lActivo: true, lVigente: true, cTipoRol: "SISTEMA" } }, include: { rol: { include: { detallePermisos: { where: { lActivo: true, lVigente: true, permiso: { lActivo: true, lVigente: true, cTipoRol: "SISTEMA" } }, include: { permiso: true } } } } } }
@@ -159,7 +159,7 @@ export class repoUserPrisma implements portUserRepository {
 
     public async existsRol(idRol: number): Promise<boolean> {
         const rol = await prisma.rol.findUnique({
-            where: { idRol: idRol, lActivo:true, lVigente:true }
+            where: { idRol: idRol, lActivo: true, lVigente: true }
         });
 
         return rol?.cTipoRol === "UNIVERSIDAD";
@@ -167,7 +167,7 @@ export class repoUserPrisma implements portUserRepository {
 
     public async hasRoleInOffice(idUser: number, idRol: number, idOficina: number): Promise<boolean> {
         const registro = await prisma.usuarioUniversidad.findUnique({
-            where: { 
+            where: {
                 unique_usuario_rol_oficina: {
                     idUser: idUser,
                     idRol: idRol,
@@ -240,7 +240,39 @@ export class repoUserPrisma implements portUserRepository {
                 take: limit,
                 orderBy,
                 include: {
-                    perfiles: { include: { rol: true, oficina: true }, where: { lVigente: true, OR: [{ dExpiresAt: null }, { dExpiresAt: { gt: new Date() } }], rol: { lActivo: true, lVigente: true, cTipoRol: "UNIVERSIDAD" }, oficina: { lActivo: true, lVigente: true } } }
+                    perfiles: { include: { rol: true, oficina: true }, where: { lVigente: true, OR: [{ dExpiresAt: null }, { dExpiresAt: { gt: new Date() } }], rol: { lActivo: true, lVigente: true, cTipoRol: "UNIVERSIDAD" }, oficina: { lActivo: true, lVigente: true } } },
+                    asignacionesSistema: {
+                        where: {
+                            lActivo: true,
+                            lVigente: true,
+                            rol: {
+                                lActivo: true,
+                                lVigente: true,
+                                cTipoRol: "SISTEMA"
+                            }
+                        },
+                        include: {
+                            rol: {
+                                include: {
+                                    detallePermisos: {
+                                        where: {
+                                            lActivo: true,
+                                            lVigente: true,
+                                            permiso: {
+                                                lActivo: true,
+                                                lVigente: true,
+                                                cTipoRol: "SISTEMA"
+                                            }
+                                        },
+                                        include: {
+                                            permiso: true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                 }
             })
         ]);
