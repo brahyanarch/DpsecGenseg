@@ -10,7 +10,7 @@ export class useCreateInvitation {
     constructor(private readonly emailService: EmailService = new SmtpEmailService()) {}
 
     public async execute(data: unknown, context: SecurityContext) {
-        if (context.cTipoRol !== "UNIVERSIDAD" || (context.scope != null && context.scope !== "LOCAL") || !Number.isInteger(context.idOficina) || context.idOficina! <= 0) {
+        if (context.cTipoRol !== "UNIVERSIDAD" || !Number.isInteger(context.idOficina) || context.idOficina! <= 0) {
             throw new appError("INVITATION_FORBIDDEN", "Contexto no autorizado", "A verified local UNIVERSIDAD context with a positive office is required", true);
         }
         if (!data || typeof data !== "object" || Array.isArray(data)) {

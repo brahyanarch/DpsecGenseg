@@ -15,7 +15,7 @@ export class useGetOwnOfficeById {
     }
 
     private ensureOwnership(context: SecurityContext, idOficina: number): void {
-        if (context.cTipoRol !== "UNIVERSIDAD" || context.scope !== "LOCAL" || !context.idOficina || context.idOficina !== idOficina) {
+        if (context.cTipoRol !== "UNIVERSIDAD" || !context.idOficina || context.idOficina !== idOficina) {
             throw new appError("40301", "No puedes acceder a esta oficina", "Office is outside the university profile scope", true);
         }
     }

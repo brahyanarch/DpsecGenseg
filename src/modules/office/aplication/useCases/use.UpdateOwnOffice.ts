@@ -7,7 +7,7 @@ export class useUpdateOwnOffice {
     constructor(private readonly repo: portOfficeRepository) {}
 
     async execute(context: SecurityContext, idOficina: number, data: UpdateOfficeData) {
-        if (context.cTipoRol !== "UNIVERSIDAD" || context.scope !== "LOCAL" || !context.idOficina || context.idOficina !== idOficina) {
+        if (context.cTipoRol !== "UNIVERSIDAD" || !context.idOficina || context.idOficina !== idOficina) {
             throw new appError("40301", "No puedes modificar esta oficina", "Office is outside the university profile scope", true);
         }
         const changes: UpdateOfficeData = {};

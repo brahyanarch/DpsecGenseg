@@ -15,7 +15,7 @@ export class useGetOwnOffice {
     }
 
     private ensureUniversityContext(context: SecurityContext): void {
-        if (context.cTipoRol !== "UNIVERSIDAD" || context.scope !== "LOCAL" || !context.idOficina) {
+        if (context.cTipoRol !== "UNIVERSIDAD" || !context.idOficina) {
             throw new appError("40301", "Esta operación requiere un perfil universitario", "University profile context required", true);
         }
     }

@@ -1,11 +1,11 @@
 // src/shared/types/express.d.ts
-import { Request } from 'express';
+import { TokenPayload } from '../services/auth.service';
 import { SecurityContext } from './security';
 
 declare global {
     namespace Express {
         interface Request {
-            user?: any;
+            user?: TokenPayload;
             securityContext?: SecurityContext;
         }
     }

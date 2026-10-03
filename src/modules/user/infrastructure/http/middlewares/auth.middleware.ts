@@ -3,15 +3,6 @@ import { Request, Response, NextFunction } from "express";
 import { verifyToken, TokenPayload } from "../../../../../shared/services/auth.service";
 import { appError } from "../../../domain/exceptions/app.Error";
 
-// Extendemos el Request de Express para incluir el usuario
-declare global {
-    namespace Express {
-        interface Request {
-            user?: TokenPayload;
-        }
-    }
-}
-
 export const authenticate = (req: Request, res: Response, next: NextFunction) => {
     const authHeader = req.headers.authorization;
 
