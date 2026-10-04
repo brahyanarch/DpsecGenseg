@@ -4,8 +4,8 @@ import { appError } from "../../../domain/exceptions/app.Error";
 import { SecurityContext } from "../../../../../shared/types/security";
 
 type ActiveTokenContext =
-    | { type: "SYSTEM"; idSystemAssignment: number }
-    | { type: "UNIVERSITY"; idProfile: number };
+    | { type: "SISTEMA"; idSystemAssignment: number }
+    | { type: "UNIVERSIDAD"; idProfile: number };
 type ResolvedSecurityContext = SecurityContext;
 
 export const resolveScope = async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
@@ -14,7 +14,7 @@ export const resolveScope = async (req: Request, _res: Response, next: NextFunct
             req.user?.idActiveProfile,
             req.user?.idActiveSystemAssignment
         );
-        const securityContext = activeContext.type === "SYSTEM"
+        const securityContext = activeContext.type === "SISTEMA"
             ? await resolveSystemContext(req, activeContext.idSystemAssignment)
             : await resolveUniversityContext(req, activeContext.idProfile);
 
@@ -38,10 +38,10 @@ function selectActiveContext(
     }
 
     if (idActiveSystemAssignment != null) {
-        return { type: "SYSTEM", idSystemAssignment: idActiveSystemAssignment };
+        return { type: "SISTEMA", idSystemAssignment: idActiveSystemAssignment };
     }
 
-    return { type: "UNIVERSITY", idProfile: idActiveProfile! };
+    return { type: "UNIVERSIDAD", idProfile: idActiveProfile! };
 }
 
 async function resolveSystemContext(req: Request, idSystemAssignment: number): Promise<ResolvedSecurityContext> {
@@ -78,7 +78,7 @@ async function resolveSystemContext(req: Request, idSystemAssignment: number): P
         idRol: assignment.idRol,
         cNombreRol: assignment.rol.cNombreRol,
         cTipoRol: assignment.rol.cTipoRol,
-        permissions: assignment.rol.detallePermisos.map(detail => detail.permiso.cNombrePermiso)
+        permissions: assignment.rol.detallePermisos.map(({ permiso }) => (permiso.cNombrePermiso))
     };
 }
 
@@ -120,6 +120,6 @@ async function resolveUniversityContext(req: Request, idProfile: number): Promis
         idRol: profile.idRol,
         cNombreRol: profile.rol.cNombreRol,
         cTipoRol: profile.rol.cTipoRol,
-        permissions: profile.rol.detallePermisos.map(detail => detail.permiso.cNombrePermiso)
+        permissions: profile.rol.detallePermisos.map(({ permiso }) => (permiso.cNombrePermiso))
     };
 }

@@ -8,7 +8,7 @@ export class useCreateRole {
     public async execute(data: Pick<entRol, "cNombreRol"> & Partial<entRol>): Promise<void> {
         const cTipoRol = data.cTipoRol ?? "UNIVERSIDAD";
         if (cTipoRol !== "UNIVERSIDAD" && cTipoRol !== "SISTEMA") {
-            throw new appError("Tipo de rol inválido", "INVALID_FIELD", "cTipoRol must be UNIVERSIDAD or SISTEMA", true);
+            throw new appError("5486", "INVALID_FIELD", "Tipo de rol no valido", true);
         }
 
         const rol = new entRol(

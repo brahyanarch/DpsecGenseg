@@ -185,7 +185,7 @@ export class repoUserPrisma implements portUserRepository {
         const skip = (page - 1) * limit;
         const isGlobalSystem = context?.cTipoRol === "SISTEMA"
             && Array.isArray(context.permissions)
-            && context.permissions.includes("ACCESO_TOTAL_SISTEMA");
+            //&& context.permissions.includes("ACCESO_TOTAL_SISTEMA");
         const isLocalUniversity = context?.cTipoRol === "UNIVERSIDAD"
             && Number.isInteger(context.idOficina)
             && context.idOficina! > 0;

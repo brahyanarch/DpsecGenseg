@@ -75,6 +75,8 @@ model Rol {
   asignacionesSistema UsuarioSistema[]
   invitaciones    Invitation[] // Invitaciones que otorgan este rol
 
+  @@unique([cNombreRol, cTipoRol])
+
   @@map("rol")
 }
 
@@ -149,6 +151,7 @@ model Permiso {
 
   detallePermisos DetallePermiso[]
   
+  @@unique([cNombrePermiso, cTipoRol])
 
   @@map("permiso")
 }
