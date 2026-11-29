@@ -14,8 +14,7 @@ export class repoUserPrisma implements portUserRepository {
         const userDb = await prisma.user.findUnique({
             where: { cEmail: cEmail, lVigente: true },
             include: {
-                perfiles: { where: { lVigente: true, lActivo: true, OR: [{ dExpiresAt: null }, { dExpiresAt: { gt: new Date() } }], rol: { lActivo: true, lVigente: true, cTipoRol: "UNIVERSIDAD" } }, include: { rol: { include: { detallePermisos: { where: { lActivo: true, lVigente: true, permiso: { lActivo: true, lVigente: true, cTipoRol: "UNIVERSIDAD" } }, include: { permiso: true } } } }, oficina: true } },
-                asignacionesSistema: { where: { lVigente: true, lActivo: true, rol: { lActivo: true, lVigente: true, cTipoRol: "SISTEMA" } }, include: { rol: { include: { detallePermisos: { where: { lActivo: true, lVigente: true, permiso: { lActivo: true, lVigente: true, cTipoRol: "SISTEMA" } }, include: { permiso: true } } } } } }
+                asignaciones: { where: { lVigente: true, lActivo: true, AND: [{ OR: [{ dExpiresAt: null }, { dExpiresAt: { gt: new Date() } }] }, { rol: { lActivo: true, lVigente: true } }] }, include: { rol: { include: { detallePermisos: { where: { lActivo: true, lVigente: true, permiso: { lActivo: true, lVigente: true } }, include: { permiso: true } } } }, oficina: true } }
             }
         });
         return userDb ? UserMapper.toDomain(userDb) : null;
@@ -25,18 +24,17 @@ export class repoUserPrisma implements portUserRepository {
         const userDb = await prisma.user.findUnique({
             where: { idUser: id, lActivo: true, lVigente: true },
             include: {
-                perfiles: {
+                asignaciones: {
                     include: {
                         rol: {
                             include: {
-                                detallePermisos: { include: { permiso: true }, where: { lVigente: true, lActivo: true, permiso: { lVigente: true, lActivo: true, cTipoRol: "UNIVERSIDAD" } } }
+                                detallePermisos: { include: { permiso: true }, where: { lVigente: true, lActivo: true, permiso: { lVigente: true, lActivo: true } } }
                             }
                         },
                         oficina: true
                     },
-                    where: { lVigente: true, lActivo: true, OR: [{ dExpiresAt: null }, { dExpiresAt: { gt: new Date() } }], rol: { lActivo: true, lVigente: true, cTipoRol: "UNIVERSIDAD" } }
-                },
-                asignacionesSistema: { where: { lVigente: true, lActivo: true, rol: { lActivo: true, lVigente: true, cTipoRol: "SISTEMA" } }, include: { rol: { include: { detallePermisos: { where: { lActivo: true, lVigente: true, permiso: { lActivo: true, lVigente: true, cTipoRol: "SISTEMA" } }, include: { permiso: true } } } } } }
+                    where: { lVigente: true, lActivo: true, AND: [{ OR: [{ dExpiresAt: null }, { dExpiresAt: { gt: new Date() } }] }, { rol: { lActivo: true, lVigente: true } }] }
+                }
             }
         });
         return userDb ? UserMapper.toDomain(userDb) : null;
@@ -73,8 +71,8 @@ export class repoUserPrisma implements portUserRepository {
     }
 
     async updateProfileStatus(idUsuarioUni: number, lActivo: boolean): Promise<void> {
-        await prisma.usuarioUniversidad.update({
-            where: { idUsuarioUni },
+        await prisma.userRoleAssignment.update({
+            where: { idUserRoleAssignment: idUsuarioUni },
             data: { lActivo }
         });
     }
@@ -91,7 +89,7 @@ export class repoUserPrisma implements portUserRepository {
         const deletedEmail = `${user.cEmail}__deleted_${deletedAtLabel}_${idUser}`;
 
         await prisma.$transaction([
-            prisma.usuarioUniversidad.updateMany({
+            prisma.userRoleAssignment.updateMany({
                 where: { idUser },
                 data: { lActivo: false, lVigente: false }
             }),
@@ -108,18 +106,20 @@ export class repoUserPrisma implements portUserRepository {
     }
 
     async softDeleteProfile(idUsuarioUni: number): Promise<void> {
-        await prisma.usuarioUniversidad.update({
-            where: { idUsuarioUni },
+        await prisma.userRoleAssignment.update({
+            where: { idUserRoleAssignment: idUsuarioUni },
             data: { lActivo: false, lVigente: false }
         });
     }
 
     async assignRole(data: AssignRoleDTO): Promise<boolean | null> {
-        await prisma.usuarioUniversidad.create({
+        const role = await prisma.rol.findUnique({ where: { idRol: data.idRol } });
+        if (!role) throw new appError("ASSIGNMENT_ROLE_NOT_FOUND", "Rol no encontrado", "Role not found", true);
+        await prisma.userRoleAssignment.create({
             data: {
                 idUser: data.idUser,
                 idRol: data.idRol,
-                idOficina: data.idOficina,
+                idOficina: data.idOficina ?? null,
                 dExpiresAt: data.dExpiresAt || null,
             }
         });
@@ -150,8 +150,8 @@ export class repoUserPrisma implements portUserRepository {
     }
 
     public async existsProfile(idUsuarioUni: number): Promise<boolean> {
-        const profile = await prisma.usuarioUniversidad.findFirst({
-            where: { idUsuarioUni: idUsuarioUni, lVigente: true }
+        const profile = await prisma.userRoleAssignment.findFirst({
+            where: { idUserRoleAssignment: idUsuarioUni, lVigente: true }
         });
 
         return !!profile;
@@ -162,20 +162,12 @@ export class repoUserPrisma implements portUserRepository {
             where: { idRol: idRol, lActivo: true, lVigente: true }
         });
 
-        return rol?.cTipoRol === "UNIVERSIDAD";
+        return !!rol;
     }
 
-    public async hasRoleInOffice(idUser: number, idRol: number, idOficina: number): Promise<boolean> {
-        const registro = await prisma.usuarioUniversidad.findUnique({
-            where: {
-                unique_usuario_rol_oficina: {
-                    idUser: idUser,
-                    idRol: idRol,
-                    idOficina: idOficina
-                },
-                lActivo: true,
-                lVigente: true
-            }
+    public async hasRoleInOffice(idUser: number, idRol: number, idOficina?: number | null): Promise<boolean> {
+        const registro = await prisma.userRoleAssignment.findFirst({
+            where: { idUser, idRol, idOficina: idOficina ?? null, lActivo: true, lVigente: true }
         });
         return !!registro;
     }
@@ -183,29 +175,24 @@ export class repoUserPrisma implements portUserRepository {
     async findUsersByScope(context: SecurityContext, filter: UserFilter): Promise<{ users: entUser[], total: number }> {
         const { search, lActivo, sortBy, sortOrder, page = 1, limit = 10 } = filter;
         const skip = (page - 1) * limit;
-        const isGlobalSystem = context?.cTipoRol === "SISTEMA"
-            && Array.isArray(context.permissions)
-            //&& context.permissions.includes("ACCESO_TOTAL_SISTEMA");
-        const isLocalUniversity = context?.cTipoRol === "UNIVERSIDAD"
-            && Number.isInteger(context.idOficina)
-            && context.idOficina! > 0;
-
-        if (!isGlobalSystem && !isLocalUniversity) {
-            throw new appError("40302", "Contexto no autorizado para listar usuarios", "Security context is not authorized to list users", true);
+        const isOfficeScoped = Number.isInteger(context.idOficina) && context.idOficina! > 0;
+        const now = new Date();
+        const assignmentWhere: any = {
+            lVigente: true,
+            AND: [{ OR: [{ dExpiresAt: null }, { dExpiresAt: { gt: now } }] }, { rol: { lActivo: true, lVigente: true } }]
+        };
+        if (isOfficeScoped) {
+            assignmentWhere.idOficina = context.idOficina;
         }
 
         // Filtro base: solo usuarios vigentes
         const where: any = { lVigente: true };
 
         // Scope filter
-        if (isLocalUniversity) {
-            const now = new Date();
-            where.perfiles = {
+        if (isOfficeScoped) {
+            where.asignaciones = {
                 some: {
-                    idOficina: context.idOficina,
-                    lVigente: true,
-                    OR: [{ dExpiresAt: null }, { dExpiresAt: { gt: now } }],
-                    rol: { lActivo: true, lVigente: true, cTipoRol: "UNIVERSIDAD" },
+                    ...assignmentWhere,
                     oficina: { lActivo: true, lVigente: true }
                 }
             };
@@ -240,38 +227,7 @@ export class repoUserPrisma implements portUserRepository {
                 take: limit,
                 orderBy,
                 include: {
-                    perfiles: { include: { rol: true, oficina: true }, where: { lVigente: true, OR: [{ dExpiresAt: null }, { dExpiresAt: { gt: new Date() } }], rol: { lActivo: true, lVigente: true, cTipoRol: "UNIVERSIDAD" }, oficina: { lActivo: true, lVigente: true } } },
-                    asignacionesSistema: {
-                        where: {
-                            lActivo: true,
-                            lVigente: true,
-                            rol: {
-                                lActivo: true,
-                                lVigente: true,
-                                cTipoRol: "SISTEMA"
-                            }
-                        },
-                        include: {
-                            rol: {
-                                include: {
-                                    detallePermisos: {
-                                        where: {
-                                            lActivo: true,
-                                            lVigente: true,
-                                            permiso: {
-                                                lActivo: true,
-                                                lVigente: true,
-                                                cTipoRol: "SISTEMA"
-                                            }
-                                        },
-                                        include: {
-                                            permiso: true
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    asignaciones: { include: { rol: { include: { detallePermisos: { include: { permiso: true } } } }, oficina: true }, where: assignmentWhere }
 
                 }
             })

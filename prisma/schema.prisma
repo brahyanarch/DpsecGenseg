@@ -48,8 +48,8 @@ model User {
   // Llaves foráneas
 
   // Relación con sus roles y oficinas (La tabla intermedia)
-  perfiles          UsuarioUniversidad[] 
-  asignacionesSistema UsuarioSistema[]
+  asignaciones      UserRoleAssignment[]
+  passwordResetTokens PasswordResetToken[]
 
   @@map("user")
 }
@@ -66,72 +66,39 @@ model Rol {
   lVigente        Boolean  @default(true)
   dCreatedAt       DateTime @default(now())
   dUpdatedAt       DateTime? @updatedAt
-  cTipoRol        TipoRol @default(UNIVERSIDAD)
   
   detallePermisos DetallePermiso[]
   
   // Relaciones inversas
-  asignaciones    UsuarioUniversidad[] 
-  asignacionesSistema UsuarioSistema[]
+  asignaciones    UserRoleAssignment[]
   invitaciones    Invitation[] // Invitaciones que otorgan este rol
 
-  @@unique([cNombreRol, cTipoRol])
-
   @@map("rol")
-}
-
-enum TipoRol {
-  UNIVERSIDAD
-  SISTEMA
 }
 
 // ==========================================
 // 3. TABLA INTERMEDIA (Une User, Rol y Oficina)
 // ==========================================
-model UsuarioUniversidad {
-  idUsuarioUni         Int      @id @default(autoincrement())
-  lActivo         Boolean  @default(true)  // lActivo indica si el usuario está activo su perfil en la universidad es como una palanca de encendido/apagado del perfil
+model UserRoleAssignment {
+  idUserRoleAssignment Int       @id @default(autoincrement())
+  idUser               Int
+  idRol                Int
+  idOficina            Int?
+  lActivo              Boolean   @default(true)
+  lVigente             Boolean   @default(true)
+  dExpiresAt           DateTime?
+  dCreatedAt           DateTime  @default(now())
+  dUpdatedAt           DateTime? @updatedAt
 
-  lVigente         Boolean  @default(true) // lVigente solo se usa para sof delete
+  user    User     @relation(fields: [idUser], references: [idUser], onDelete: Cascade)
+  rol     Rol      @relation(fields: [idRol], references: [idRol], onDelete: Cascade)
+  oficina Oficina? @relation(fields: [idOficina], references: [idOficina], onDelete: Cascade)
 
-  // Llaves foráneas
-  idUser         Int      
-  idRol         Int      
-  idOficina      Int
-  
-  // Rol temporal
-  dExpiresAt     DateTime? 
-
-  dCreatedAt      DateTime @default(now())
-  dUpdatedAt      DateTime? @updatedAt
-  
-  // Relaciones
-  user           User         @relation(fields: [idUser], references: [idUser], onDelete: Cascade)
-  rol            Rol          @relation(fields: [idRol], references: [idRol], onDelete: Cascade)
-  oficina      Oficina   @relation(fields: [idOficina], references: [idOficina], onDelete: Cascade)
-  
-  // project        Project[]
-
-  // Evita que un mismo usuario tenga el mismo rol dos veces en la misma oficina
-  @@unique([idUser, idRol, idOficina], name: "unique_usuario_rol_oficina", map: "user_rol_oficina_universidad_unique_constraint")
-
-  @@map("user_rol_oficina_universidad")
-}
-
-model UsuarioSistema {
-  idUsuarioSistema Int      @id @default(autoincrement())
-  idUser           Int
-  idRol            Int
-  lActivo          Boolean  @default(true)
-  lVigente         Boolean  @default(true)
-  dCreatedAt       DateTime @default(now())
-  dUpdatedAt       DateTime? @updatedAt
-
-  user             User     @relation(fields: [idUser], references: [idUser], onDelete: Cascade)
-  rol              Rol      @relation(fields: [idRol], references: [idRol], onDelete: Cascade)
-
-  @@unique([idUser, idRol], name: "unique_usuario_sistema_user_rol", map: "usuario_sistema_user_rol_unique_constraint")
-  @@map("usuario_sistema")
+  @@index([idUser])
+  @@index([idRol])
+  @@index([idOficina])
+  @@unique([idUser, idRol, idOficina])
+  @@map("user_role_assignment")
 }
 
 // ==========================================
@@ -147,11 +114,9 @@ model Permiso {
 
   dCreatedAt       DateTime @default(now())
   dUpdatedAt       DateTime? @updatedAt
-  cTipoRol        TipoRol @default(UNIVERSIDAD)
 
   detallePermisos DetallePermiso[]
   
-  @@unique([cNombrePermiso, cTipoRol])
 
   @@map("permiso")
 }
@@ -182,7 +147,7 @@ model Oficina {
   dCreatedAt     DateTime @default(now())
   dUpdatedAt     DateTime? @updatedAt
 
-  asignaciones  UsuarioUniversidad[]
+  asignaciones  UserRoleAssignment[]
   // form          Form[]
   // plantillas    Plantilla[]
   // plantillasDoc PlantillaDocumento[]
@@ -210,6 +175,21 @@ model Invitation {
   dCreatedAt   DateTime @default(now())
 
   @@map("invitacion")
+}
+
+model PasswordResetToken {
+  idPasswordResetToken Int       @id @default(autoincrement())
+  idUser               Int
+  cTokenHash           String    
+  dExpiresAt           DateTime
+  dUsedAt              DateTime?
+  dCreatedAt           DateTime  @default(now())
+
+  user User @relation(fields: [idUser], references: [idUser], onDelete: Cascade)
+
+  @@index([idUser, dUsedAt, dExpiresAt])
+  @@unique([cTokenHash])
+  @@map("password_reset_token")
 }
 
 

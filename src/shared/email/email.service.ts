@@ -10,8 +10,15 @@ export interface InvitationEmail {
     token: string;
 }
 
+export interface PasswordResetEmail {
+    to: string;
+    token: string;
+    expiresAt: Date;
+}
+
 export interface EmailService {
     sendInvitationEmail(invitation: InvitationEmail): Promise<void>;
+    sendPasswordResetEmail(email: PasswordResetEmail): Promise<void>;
 }
 
 function requiredEnv(name: string): string {
@@ -77,6 +84,37 @@ export class SmtpEmailService implements EmailService {
                 command: diagnostic?.command
             });
             throw new Error("Invitation email delivery failed");
+        }
+    }
+
+    async sendPasswordResetEmail(email: PasswordResetEmail): Promise<void> {
+        const from = requiredEnv("SMTP_FROM");
+        const frontendBaseUrl = requiredEnv("URL_BASE_FRONTEND");
+        let url: URL;
+        try {
+            url = new URL("/reset-password", frontendBaseUrl);
+        } catch {
+            throw new Error("Invalid email configuration: URL_BASE_FRONTEND must be an absolute URL");
+        }
+        url.searchParams.set("token", email.token);
+
+        const transporter = createTransport();
+        try {
+            await transporter.sendMail({
+                from,
+                to: email.to,
+                subject: "Reset your password",
+                text: `Use this link to reset your password: ${url.toString()}\n\nThis link expires at ${email.expiresAt.toISOString()}.`,
+                html: `<p>Use the link below to reset your password.</p><p><a href="${escapeHtml(url.toString())}">Reset your password</a></p><p>This link expires at ${email.expiresAt.toISOString()}.</p>`
+            });
+        } catch (error: unknown) {
+            const diagnostic = error as { code?: unknown; responseCode?: unknown; command?: unknown };
+            console.error("Password reset email SMTP delivery failed", {
+                code: diagnostic?.code,
+                responseCode: diagnostic?.responseCode,
+                command: diagnostic?.command
+            });
+            throw new Error("Password reset email delivery failed");
         }
     }
 }

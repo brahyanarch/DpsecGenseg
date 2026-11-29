@@ -20,6 +20,6 @@ export interface portUserRepository {
     existsProfile(idUsuarioUni: number): Promise<boolean>;
     existsRol(idRol: number): Promise<boolean>;
     existsOficina(idOficina: number): Promise<boolean>;
-    hasRoleInOffice(idUser: number, idRol: number, idOficina: number): Promise<boolean>;
+    hasRoleInOffice(idUser: number, idRol: number, idOficina?: number | null): Promise<boolean>;
     findUsersByScope(context: SecurityContext, filter: UserFilter): Promise<{ users: entUser[], total: number }>;
 }

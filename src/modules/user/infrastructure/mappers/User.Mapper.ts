@@ -16,16 +16,15 @@ export class UserMapper {
             raw.cEmail,
             raw.cPassword,
             raw.cNombre,
-            (raw.perfiles || []).map((a: any) => ({
+            (raw.asignaciones || []).map((a: any) => ({
                 idRol: a.idRol,
                 cNombreRol: a.rol.cNombreRol,
                 idOficina: a.idOficina,
-                cNombreOficina: a.oficina.cNombreOficina,
-                idProfile: a.idUsuarioUni,
+                cNombreOficina: a.oficina?.cNombreOficina ?? null,
+                idUserRoleAssignment: a.idUserRoleAssignment,
                 dExpiresAt: a.dExpiresAt,
                 lActivo: a.lActivo,
                 lVigente: a.lVigente,
-                cTipoRol: a.rol.cTipoRol
             })),
             uniquePermissions,
             null,
@@ -33,16 +32,7 @@ export class UserMapper {
             raw.lActivo,
             raw.nFailedAttempts,
             raw.dLastFailedAttempt,
-            (raw.asignacionesSistema || []).map((a: any) => ({
-                idRol: a.idRol,
-                cNombreRol: a.rol.cNombreRol,
-                idAsignacionSistema: a.idUsuarioSistema,
-                lActivo: a.lActivo,
-                lVigente: a.lVigente,
-                cTipoRol: a.rol.cTipoRol
-            })),
-            (raw.perfiles || []).map((a: any) => ({ id: a.idUsuarioUni, permissions: (a.rol.detallePermisos || []).map((d: any) => ({ idPermiso: d.permiso.idPermiso, cNombrePermiso: d.permiso.cNombrePermiso })) })),
-            (raw.asignacionesSistema || []).map((a: any) => ({ id: a.idUsuarioSistema, permissions: (a.rol.detallePermisos || []).map((d: any) => ({ idPermiso: d.permiso.idPermiso, cNombrePermiso: d.permiso.cNombrePermiso })) })),
+            (raw.asignaciones || []).map((a: any) => ({ id: a.idUserRoleAssignment, permissions: (a.rol.detallePermisos || []).map((d: any) => ({ idPermiso: d.permiso.idPermiso, cNombrePermiso: d.permiso.cNombrePermiso })) })),
             raw.cDni,
             raw.cAPaterno,
             raw.cAMaterno
@@ -55,8 +45,7 @@ export class UserMapper {
             cEmail: user.getEmail(),
             cNombre: user.getNombre(),
             lActivo: user.isActivo(),
-            perfiles: user.getPerfiles(),
-            asignacionesSistema: user.getAsignacionesSistema(),
+            assignments: user.getAssignments(),
             permissions: user.getPermissions()
         };
     }
@@ -69,7 +58,6 @@ export class UserMapper {
             cDni: user.getCDni(),
             cAPaterno: user.getCAPaterno(),
             cAMaterno: user.getCAMaterno(),
-            // idActiveProfile: user.getIdActiveProfile(),
             // Nota: Si tu tabla 'users' requiere nFailedAttempts por defecto, 
             // agrégalo aquí o deja que Prisma lo gestione si tiene default en el schema.
         };

@@ -4,101 +4,100 @@ import { hashPassword } from '../src/shared/services/password.service';
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log(' Iniciando la semilla (seed)...');
+  const adminEmail = process.env.SEED_ADMIN_EMAIL ?? 'admin@admin.com';
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD;
 
-  // 1. Crear el Rol de Administrador
-  const adminRol = await prisma.rol.upsert({
-    where: { cNombreRol: 'ADMINISTRADOR' },
-    update: { cTipoRol: 'SISTEMA' },
-    create: {
-      cNombreRol: 'ADMINISTRADOR',
-      cAbrevRol: 'ADMIN',
-      lActivo: true,
-      lVigente: true,
-      cTipoRol: 'SISTEMA',
-    },
-  });
-  console.log(' Rol Administrador creado o verificado.');
+  if (!adminPassword) {
+    throw new Error('SEED_ADMIN_PASSWORD must be set before running the seed.');
+  }
 
-  // 2. Crear el permiso de acceso total y vincularlo al rol de Administrador
-  const accesoTotalPermiso = await prisma.permiso.upsert({
-    where: { cNombrePermiso: 'ACCESO_TOTAL_SISTEMA' },
-    update: { cTipoRol: 'SISTEMA', lActivo: true, lVigente: true },
-    create: {
-      cNombrePermiso: 'ACCESO_TOTAL_SISTEMA',
-      cTipoRol: 'SISTEMA',
-      lActivo: true,
-      lVigente: true,
-    },
-  });
+  const hashedPassword = await hashPassword(adminPassword);
 
-  await prisma.detallePermiso.upsert({
-    where: {
-      unique_detalle_permiso: {
-        idRol: adminRol.idRol,
-        idPermiso: accesoTotalPermiso.idPermiso,
-      },
-    },
-    update: { lActivo: true, lVigente: true },
-    create: {
-      idRol: adminRol.idRol,
-      idPermiso: accesoTotalPermiso.idPermiso,
-      lActivo: true,
-      lVigente: true,
-    },
-  });
-  console.log(' Permiso de acceso total vinculado al rol Administrador.');
-
-  // 3. Crear el Usuario Administrador Inicial
-  const emailAdmin = 'admin@admin.com'; // Puedes cambiarlo aquí
-  const passwordAdmin = 'Admin123*';      // ¡Cámbiala después de loguearte!
-  
-  const hashedPassword = await hashPassword(passwordAdmin);
-
-  const adminUser = await prisma.user.upsert({
-    where: { cEmail: emailAdmin },
-    update: {
-        cPassword: hashedPassword // Por si quieres resetear la clave corriendo el seed
-    },
-    create: {
-      cEmail: emailAdmin,
-      cPassword: hashedPassword,
-      cNombre: 'Administrador',
-      cAPaterno: 'Root',
-      cAMaterno: 'Genseg',
-      cLoginMethod: 'LOCAL',
-      lActivo: true,
-      lVigente: true,
-    },
-  });
-  console.log(`Usuario Administrador (${emailAdmin}) creado o verificado.`);
-
-  // 4. Vincular Usuario + Rol + Oficina (Perfil)
-  // Usamos upsert con la restricción única definida en el schema
-  await prisma.usuarioSistema.upsert({
-    where: {
-      unique_usuario_sistema_user_rol: {
-        idUser: adminUser.idUser,
-        idRol: adminRol.idRol,
-      },
-    },
-    update: {
+  await prisma.$transaction(async (tx) => {
+    const adminRole = await tx.rol.upsert({
+      where: { cNombreRol: 'ADMINISTRADOR' },
+      update: { cAbrevRol: 'ADMIN', lActivo: true, lVigente: true },
+      create: {
+        cNombreRol: 'ADMINISTRADOR',
+        cAbrevRol: 'ADMIN',
         lActivo: true,
-        lVigente: true
-    },
-    create: {
-      idUser: adminUser.idUser,
-      idRol: adminRol.idRol,
-      lActivo: true,
-      lVigente: true,
-    },
-  });
-  console.log(' Perfil de Administrador vinculado correctamente.');
+        lVigente: true,
+      },
+    });
 
-  console.log('\n ¡Configuración inicial completada!');
-  console.log(` Email: ${emailAdmin}`);
-  console.log(` Password: ${passwordAdmin}`);
-  console.log('Recuerda que debes usar estos datos para tu primer Login.');
+    const globalAccessPermission = await tx.permiso.upsert({
+      where: { cNombrePermiso: 'ADM_SYS_PRINCIPAL' },
+      update: { lActivo: true, lVigente: true },
+      create: {
+        cNombrePermiso: 'ADM_SYS_PRINCIPAL',
+        cAbrevPermiso: 'ADM_SYS_PRINCIPAL',
+        lActivo: true,
+        lVigente: true,
+      },
+    });
+
+    await tx.detallePermiso.upsert({
+      where: {
+        unique_detalle_permiso: {
+          idRol: adminRole.idRol,
+          idPermiso: globalAccessPermission.idPermiso,
+        },
+      },
+      update: { lActivo: true, lVigente: true },
+      create: {
+        idRol: adminRole.idRol,
+        idPermiso: globalAccessPermission.idPermiso,
+        lActivo: true,
+        lVigente: true,
+      },
+    });
+
+    const adminUser = await tx.user.upsert({
+      where: { cEmail: adminEmail },
+      update: {
+        cPassword: hashedPassword,
+        lActivo: true,
+        lVigente: true,
+      },
+      create: {
+        cEmail: adminEmail,
+        cPassword: hashedPassword,
+        cNombre: 'Administrador',
+        cAPaterno: 'Root',
+        cAMaterno: 'Genseg',
+        cLoginMethod: 'LOCAL',
+        lActivo: true,
+        lVigente: true,
+      },
+    });
+
+    const existingAssignment = await tx.userRoleAssignment.findFirst({
+      where: {
+        idUser: adminUser.idUser,
+        idRol: adminRole.idRol,
+        idOficina: null,
+      },
+    });
+
+    if (existingAssignment) {
+      await tx.userRoleAssignment.update({
+        where: { idUserRoleAssignment: existingAssignment.idUserRoleAssignment },
+        data: { lActivo: true, lVigente: true, dExpiresAt: null },
+      });
+    } else {
+      await tx.userRoleAssignment.create({
+        data: {
+          idUser: adminUser.idUser,
+          idRol: adminRole.idRol,
+          idOficina: null,
+          lActivo: true,
+          lVigente: true,
+        },
+      });
+    }
+  });
+
+  console.log(`Seed completed for ${adminEmail}: administrator role, global permission, and assignment are ready.`);
 }
 
 main()

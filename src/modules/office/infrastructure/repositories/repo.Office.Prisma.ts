@@ -16,10 +16,18 @@ export class repoOfficePrisma implements portOfficeRepository {
         });
     }
 
+    async findActiveOffices(): Promise<Office[]> {
+        return prisma.oficina.findMany({ where: { lActivo: true, lVigente: true } });
+    }
+
     async findOwnOfficeById(context: SecurityContext, idOficina: number): Promise<Office | null> {
         return prisma.oficina.findFirst({
             where: { idOficina, AND: { idOficina: context.idOficina! }, lActivo: true, lVigente: true }
         });
+    }
+
+    async findActiveOfficeById(idOficina: number): Promise<Office | null> {
+        return prisma.oficina.findFirst({ where: { idOficina, lActivo: true, lVigente: true } });
     }
 
     async updateOwnOffice(context: SecurityContext, idOficina: number, data: UpdateOfficeData): Promise<Office | null> {

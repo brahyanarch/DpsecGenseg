@@ -14,14 +14,13 @@ export class repoAccessControlPrisma implements portAccessControlRepository {
                     cNombreRol: rol.cNombreRol,
                     cAbrevRol: rol.cAbrevRol,
                     lActivo: rol.lActivo,
-                    lVigente: rol.lVigente,
-                    cTipoRol: rol.cTipoRol
+                    lVigente: rol.lVigente
                 }
             });
 
-            // 2. Buscar permisos activos y vigentes del mismo tipo
+            // 2. Link every active and current permission explicitly
             const permissions = await tx.permiso.findMany({
-                where: { cTipoRol: rol.cTipoRol, lActivo: true, lVigente: true }
+                where: { lActivo: true, lVigente: true }
             });
 
             // 3. Crear las asociaciones en DetallePermiso
@@ -46,14 +45,13 @@ export class repoAccessControlPrisma implements portAccessControlRepository {
                     cNombrePermiso: permiso.cNombrePermiso,
                     cAbrevPermiso: permiso.cAbrevPermiso,
                     lActivo: permiso.lActivo,
-                    lVigente: permiso.lVigente,
-                    cTipoRol: permiso.cTipoRol
+                    lVigente: permiso.lVigente
                 }
             });
 
-            // 2. Buscar roles activos y vigentes del mismo tipo
+            // 2. Link the permission explicitly to every active and current role
             const roles = await tx.rol.findMany({
-                where: { cTipoRol: permiso.cTipoRol, lActivo: true, lVigente: true }
+                where: { lActivo: true, lVigente: true }
             });
 
             // 3. Crear las asociaciones en DetallePermiso
@@ -74,18 +72,18 @@ export class repoAccessControlPrisma implements portAccessControlRepository {
         const results = await prisma.permiso.findMany({
             where: { lVigente: true }
         });
-        return results.map(p => new entPermiso(p.idPermiso, p.cNombrePermiso, p.cAbrevPermiso, p.lActivo, p.lVigente, p.cTipoRol));
+        return results.map(p => new entPermiso(p.idPermiso, p.cNombrePermiso, p.cAbrevPermiso, p.lActivo, p.lVigente));
     }
 
     async findValidRoles(): Promise<entRol[]> {
         const results = await prisma.rol.findMany({
             where: { lVigente: true },
         });
-        return results.map(r => new entRol(r.idRol, r.cNombreRol, r.cTipoRol, r.cAbrevRol, r.lActivo, r.lVigente));
+        return results.map(r => new entRol(r.idRol, r.cNombreRol, r.cAbrevRol, r.lActivo, r.lVigente));
     }
 
     async findRolesWithScope(_context: SecurityContext, skip: number, take: number): Promise<{ roles: entRol[], total: number }> {
-        const where: any = { lActivo: true, lVigente: true, cTipoRol: "UNIVERSIDAD" };
+        const where: any = { lActivo: true, lVigente: true };
 
         const [total, rolesDb] = await prisma.$transaction([
             prisma.rol.count({ where }),
@@ -98,7 +96,7 @@ export class repoAccessControlPrisma implements portAccessControlRepository {
         ]);
 
         return {
-            roles: rolesDb.map(r => new entRol(r.idRol, r.cNombreRol, r.cTipoRol, r.cAbrevRol, r.lActivo, r.lVigente)),
+            roles: rolesDb.map(r => new entRol(r.idRol, r.cNombreRol, r.cAbrevRol, r.lActivo, r.lVigente)),
             total
         };
     }

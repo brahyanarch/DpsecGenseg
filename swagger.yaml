@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Genseg API
-  description: API de autenticacion, usuarios y perfiles de Genseg.
+  description: API de autenticacion, usuarios y asignaciones de roles de Genseg.
   version: 1.0.0
 
 servers:
@@ -13,8 +13,8 @@ tags:
     description: Autenticacion y registro de usuarios
   - name: Usuarios
     description: Administracion de usuarios
-  - name: Perfiles
-    description: Administracion de perfiles de usuario
+  - name: Asignaciones
+    description: Administración de asignaciones de rol de usuario
   - name: AccessControl
     description: Administracion de Roles y Permisos
 
@@ -51,12 +51,53 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /v1/auth/invitaciones:
+    post:
+      tags:
+        - Auth
+      summary: Create an invitation
+      description: Uses the office from the verified security context when present. Global contexts must provide idOficina as a fallback; any provided value must match the verified office.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [cEmail, idRol]
+              properties:
+                cEmail:
+                  type: string
+                  format: email
+                idRol:
+                  type: integer
+                  minimum: 1
+                idOficina:
+                  type: integer
+                  minimum: 1
+                  description: Optional fallback used only when the verified security context has no office.
+      responses:
+        '201':
+          description: Invitation created and email sent.
+        '400':
+          $ref: '#/components/responses/AppError'
+        '404':
+          description: The selected office or role does not exist or is not active/current.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          $ref: '#/components/responses/AppError'
+        '502':
+          $ref: '#/components/responses/AppError'
+
   /v1/auth/login:
     post:
       tags:
         - Auth
       summary: Iniciar sesion
-      description: Autentica al usuario y devuelve un token. Solo considera usuarios vigentes, activos y perfiles vigentes/activos.
+      description: Autentica al usuario y devuelve un token. Puede seleccionar una asignación activa mediante idActiveAssignment.
       requestBody:
         required: true
         content:
@@ -66,7 +107,7 @@ paths:
             example:
               cEmail: admin@genseg.com
               cPassword: "12345"
-              idActiveProfile: 1
+              idActiveAssignment: 1
       responses:
         '200':
           description: Login correcto
@@ -79,22 +120,76 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
-  /v1/auth/switch-profile:
+  /v1/auth/password/forgot:
     post:
-      tags:
-        - Auth
-      summary: Cambiar perfil activo
-      description: Permite cambiar el perfil activo del usuario sin requerir contraseña. Emite un nuevo token con el nuevo idActiveProfile.
+      tags: [Auth]
+      summary: Request password recovery
+      description: Always returns the same success response. Sends a 30-minute reset link only to an active, current local account.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [idActiveProfile]
+              additionalProperties: false
+              required: [cEmail]
               properties:
-                idActiveProfile:
+                cEmail:
+                  type: string
+                  format: email
+      responses:
+        '200':
+          description: Generic success response, independent of account existence or eligibility.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nSuccess: { type: boolean, example: true }
+                  cMessage: { type: string, example: If an eligible account exists, password recovery instructions will be sent. }
+
+  /v1/auth/password/reset:
+    post:
+      tags: [Auth]
+      summary: Reset password
+      description: Consumes a single-use, 30-minute reset token and replaces the local account password.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token, cPassword, cPasswordConfirm]
+              properties:
+                token: { type: string }
+                cPassword: { type: string, minLength: 5 }
+                cPasswordConfirm: { type: string, minLength: 5 }
+      responses:
+        '200':
+          description: Password reset successfully.
+        '400':
+          description: Invalid request, mismatched password confirmation, or invalid/expired/used token.
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/auth/switch-assignment:
+    post:
+      tags:
+        - Auth
+      summary: Cambiar asignación activa
+      description: Cambia la asignación activa del usuario sin requerir contraseña.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [idActiveAssignment]
+              properties:
+                idActiveAssignment:
                   type: integer
+                  description: ID of an active, current assignment owned by the authenticated user.
                   example: 3
       responses:
         '200':
@@ -113,7 +208,7 @@ paths:
   /v1/auth/assign-role:
     post:
       tags:
-        - Perfiles
+        - Asignaciones
       summary: Asignar rol a usuario
       description: Crea un perfil de usuario asociado a un rol y una oficina.
       requestBody:
@@ -147,7 +242,7 @@ paths:
       tags:
         - Usuarios
       summary: Listar usuarios
-      description: Devuelve la lista de usuarios. El alcance de la visibilidad depende del perfil activo: Administrador Central ve todos, otros ven solo los de su oficina.
+      description: "Devuelve la lista de usuarios. El alcance de la visibilidad depende del perfil activo: Administrador Central ve todos, otros ven solo los de su oficina."
       parameters:
         - name: page
           in: query
@@ -197,6 +292,80 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /v1/auth/admin/users:
+    get:
+      tags:
+        - Usuarios
+      summary: Listar usuarios de todas las oficinas
+      description: Requires authentication, an active global assignment, and the ACCESO_GLOBAL permission. Returns current users across offices; no office selector is accepted.
+      parameters:
+        - name: page
+          in: query
+          description: Número de página a recuperar.
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: limit
+          in: query
+          description: Cantidad de registros por página.
+          schema:
+            type: integer
+            default: 10
+            minimum: 1
+        - name: search
+          in: query
+          description: Filtra por nombre o correo electrónico.
+          schema:
+            type: string
+        - name: lActivo
+          in: query
+          description: Filtra por estado activo.
+          schema:
+            type: boolean
+        - name: sortBy
+          in: query
+          description: Campo de ordenamiento.
+          schema:
+            type: string
+        - name: sortOrder
+          in: query
+          description: Dirección del ordenamiento.
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: asc
+      responses:
+        '200':
+          description: Lista paginada de usuarios de todas las oficinas.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nSuccess:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      users:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/UserResponse'
+                      total:
+                        type: integer
+                      page:
+                        type: integer
+                      totalPages:
+                        type: integer
+        '401':
+          $ref: '#/components/responses/AppError'
+        '403':
+          $ref: '#/components/responses/AppError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /v1/auth/users/{idUser}/status:
     patch:
       tags:
@@ -238,7 +407,7 @@ paths:
       tags:
         - Usuarios
       summary: Eliminar usuario
-      description: Soft delete irreversible a nivel de API. Marca el usuario como no vigente, lo desactiva, guarda `dDeletedAt`, cambia su correo para liberar el email original y elimina logicamente sus perfiles.
+      description: Soft-deletes the user, deactivates the account, and soft-deletes all role assignments.
       parameters:
         - $ref: '#/components/parameters/IdUser'
       responses:
@@ -256,14 +425,14 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
-  /v1/auth/profiles/{idUsuarioUni}/status:
+  /v1/auth/assignments/{idAssignment}/status:
     patch:
       tags:
-        - Perfiles
-      summary: Activar o desactivar perfil
-      description: Cambia `lActivo` del perfil. Es reversible mientras el perfil siga vigente.
+        - Asignaciones
+      summary: Activar o desactivar asignación
+      description: Cambia `lActivo` de la asignación. Es reversible mientras siga vigente.
       parameters:
-        - $ref: '#/components/parameters/IdUsuarioUni'
+        - $ref: '#/components/parameters/IdAssignment'
       requestBody:
         required: true
         content:
@@ -292,14 +461,14 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
-  /v1/auth/profiles/{idUsuarioUni}:
+  /v1/auth/assignments/{idAssignment}:
     delete:
       tags:
-        - Perfiles
-      summary: Eliminar perfil
+        - Asignaciones
+      summary: Eliminar asignación
       description: Soft delete irreversible a nivel de API. Marca el perfil como no vigente y lo desactiva.
       parameters:
-        - $ref: '#/components/parameters/IdUsuarioUni'
+        - $ref: '#/components/parameters/IdAssignment'
       responses:
         '200':
           description: Perfil eliminado correctamente
@@ -320,7 +489,7 @@ paths:
       tags:
         - AccessControl
       summary: Listar Roles
-      description: Devuelve la lista de roles. El alcance de la visibilidad depende del perfil activo: Administrador Central ve todos, otros ven solo los de su oficina.
+      description: Returns all active, current roles. Requires the VER_ROLES permission.
       parameters:
         - name: page
           in: query
@@ -372,7 +541,6 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
-  /v1/access-control/roles:
     post:
       tags:
         - AccessControl
@@ -388,7 +556,7 @@ paths:
               properties:
                 cNombreRol:
                   type: string
-                  example: Administrador de Sistema
+                  example: Office Administrator
                 cAbrevRol:
                   type: string
                   example: AdminSys
@@ -442,6 +610,102 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /v1/oficinas:
+    get:
+      tags:
+        - Oficinas
+      summary: Listar oficinas visibles
+      description: Office-scoped contexts require LISTAR_OFICINAS and receive their active office in a one-element array. Global contexts require ADM_SYS_PRINCIPAL and receive all active, current offices.
+      responses:
+        '200':
+          description: Array of offices visible to the caller.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [nSuccess, data]
+                properties:
+                  nSuccess:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OfficeResponse'
+        '401':
+          $ref: '#/components/responses/AppError'
+        '403':
+          $ref: '#/components/responses/AppError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/oficinas/{idOficina}:
+    get:
+      tags:
+        - Oficinas
+      summary: Consultar una oficina
+      description: Office-scoped contexts require VER_OFICINA_PROPIA and may read only their office. Global contexts require ADM_SYS_PRINCIPAL and may read any active, current office.
+      parameters:
+        - name: idOficina
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Office details.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nSuccess:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/OfficeResponse'
+        '401':
+          $ref: '#/components/responses/AppError'
+        '403':
+          $ref: '#/components/responses/AppError'
+        '404':
+          $ref: '#/components/responses/AppError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags:
+        - Oficinas
+      summary: Modificar oficina propia
+      description: Requires EDITAR_OFICINA_PROPIA in an office-scoped context; global editing is not permitted.
+      parameters:
+        - name: idOficina
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                cNombreOficina:
+                  type: string
+                cAbrevOficina:
+                  type: string
+      responses:
+        '200':
+          description: Updated office.
+        '401':
+          $ref: '#/components/responses/AppError'
+        '403':
+          $ref: '#/components/responses/AppError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
 components:
   parameters:
     IdUser:
@@ -454,11 +718,11 @@ components:
         minimum: 1
       example: 1
 
-    IdUsuarioUni:
-      name: idUsuarioUni
+    IdAssignment:
+      name: idAssignment
       in: path
       required: true
-      description: Identificador del perfil en la tabla `user_rol_oficina_universidad`.
+      description: Identificador de la asignación de rol.
       schema:
         type: integer
         minimum: 1
@@ -492,6 +756,24 @@ components:
               cTechnicalDetails: Unexpected error
 
   schemas:
+    OfficeResponse:
+      type: object
+      properties:
+        idOficina:
+          type: integer
+          example: 1
+        cNombreOficina:
+          type: string
+          example: Oficina Central
+        cAbrevOficina:
+          type: string
+          example: OC
+        lActivo:
+          type: boolean
+          example: true
+        lVigente:
+          type: boolean
+          example: true
     RegisterRequest:
       type: object
       required:
@@ -524,9 +806,10 @@ components:
         cPassword:
           type: string
           example: "12345"
-        idActiveProfile:
+        idActiveAssignment:
           type: integer
           nullable: true
+          description: ID of an active, current assignment owned by the user.
           example: 1
 
     AssignRoleRequest:
@@ -534,7 +817,6 @@ components:
       required:
         - idUser
         - idRol
-        - idOficina
       properties:
         idUser:
           type: integer
@@ -546,6 +828,7 @@ components:
           example: 2
         idOficina:
           type: integer
+          nullable: true
           minimum: 1
           example: 3
         dExpiresAt:
@@ -564,10 +847,10 @@ components:
           description: Estado reversible del usuario o perfil.
           example: true
 
-    Perfil:
+    UserRoleAssignment:
       type: object
       properties:
-        idProfile:
+        idUserRoleAssignment:
           type: integer
           example: 1
         idRol:
@@ -578,9 +861,11 @@ components:
           example: Administrador
         idOficina:
           type: integer
+          nullable: true
           example: 3
         cNombreOficina:
           type: string
+          nullable: true
           example: Oficina Central
         dExpiresAt:
           type: string
@@ -604,10 +889,10 @@ components:
             nombre:
               type: string
               example: Administrador
-            perfiles:
+            assignments:
               type: array
               items:
-                $ref: '#/components/schemas/Perfil'
+                $ref: '#/components/schemas/UserRoleAssignment'
 
     LoginSuccessResponse:
       type: object
@@ -669,10 +954,10 @@ components:
         cNombre:
           type: string
           example: Nombre Usuario
-        perfiles:
+        assignments:
           type: array
           items:
-            $ref: '#/components/schemas/Perfil'
+            $ref: '#/components/schemas/UserRoleAssignment'
 
     RolResponse:
       type: object

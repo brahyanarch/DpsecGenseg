@@ -9,7 +9,7 @@ import { useUpdateProfileStatus } from "../../../aplication/useCases/auth/use.Up
 import { useSoftDeleteUser } from "../../../aplication/useCases/auth/use.SoftDeleteUser";
 import { useSoftDeleteProfile } from "../../../aplication/useCases/auth/use.SoftDeleteProfile";
 import { useGetMe } from "../../../aplication/useCases/auth/use.GetMe";
-import { useSwitchProfile } from "../../../aplication/useCases/auth/use.SwitchProfile";
+import { useSwitchAssignment } from "../../../aplication/useCases/auth/use.SwitchAssignment";
 import { useGetUsers } from "../../../aplication/useCases/use.GetUsers";
 import { UserMapper } from "../../mappers/User.Mapper";
 import { UserFilter } from "../../../../../shared/types/user-filter";
@@ -18,6 +18,7 @@ import { AssignRoleDTO } from "../dto/dto.AssignRole";
 import { appError } from "../../../domain/exceptions/app.Error";
 import { useCreateInvitation } from "../../../aplication/useCases/auth/use.CreateInvitation";
 import { issueInvitationRegistrationToken, useInvitationRegistration } from "../../../aplication/useCases/auth/use.InvitationRegistration";
+import { usePasswordRecovery } from "../../../aplication/useCases/auth/use.PasswordRecovery";
 
 type InvitationAcceptanceRequest = {
     token: string;
@@ -91,10 +92,11 @@ export class AuthController {
     private readonly _softDeleteUserUseCase: useSoftDeleteUser;
     private readonly _softDeleteProfileUseCase: useSoftDeleteProfile;
     private readonly _getMeUseCase: useGetMe;
-    private readonly _switchProfileUseCase: useSwitchProfile;
+    private readonly _switchAssignmentUseCase: useSwitchAssignment;
     private readonly _getUsersUseCase: useGetUsers;
     private readonly _createInvitationUseCase = new useCreateInvitation();
     private readonly _invitationRegistrationUseCase = new useInvitationRegistration();
+    private readonly _passwordRecoveryUseCase = new usePasswordRecovery();
 
     constructor() {
         // Centralizamos la creación de dependencias aquí
@@ -107,19 +109,15 @@ export class AuthController {
         this._softDeleteUserUseCase = new useSoftDeleteUser(userRepo);
         this._softDeleteProfileUseCase = new useSoftDeleteProfile(userRepo);
         this._getMeUseCase = new useGetMe(userRepo);
-        this._switchProfileUseCase = new useSwitchProfile(userRepo);
+        this._switchAssignmentUseCase = new useSwitchAssignment(userRepo);
         this._getUsersUseCase = new useGetUsers(userRepo);
     }
 
     public login = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
-            const { cEmail, cPassword, idActiveProfile, idActiveSystemAssignment } = req.body;
-            if (Object.prototype.hasOwnProperty.call(req.body, "idActiveProfile") && Object.prototype.hasOwnProperty.call(req.body, "idActiveSystemAssignment")) {
-                throw new appError("40001", "Seleccione un solo contexto", "Select exactly one active context", true);
-            }
-            const result = await this._loginUseCase.execute(cEmail, cPassword, idActiveProfile, idActiveSystemAssignment);
+            const { cEmail, cPassword } = req.body;
+            const result = await this._loginUseCase.execute(cEmail, cPassword, req.body.idActiveAssignment == null ? undefined : Number(req.body.idActiveAssignment));
 
-            console.log("Resultado del login:", result);
             res.status(200).json({ nSuccess: true, data: result });
         } catch (error) {
             next(error);
@@ -147,7 +145,7 @@ export class AuthController {
             res.status(201).json({ nSuccess: true, data: result });
         } catch (error) {
             if (error instanceof appError && error.cCode.startsWith("INVITATION_")) {
-                const status = error.cCode === "INVITATION_INVALID" ? 400 : error.cCode === "INVITATION_FORBIDDEN" ? 403 : error.cCode === "INVITATION_ROLE_NOT_FOUND" ? 404 : error.cCode === "INVITATION_EMAIL_FAILED" ? 502 : 409;
+                const status = error.cCode === "INVITATION_INVALID" ? 400 : error.cCode === "INVITATION_FORBIDDEN" ? 403 : error.cCode === "INVITATION_ROLE_NOT_FOUND" || error.cCode === "INVITATION_OFFICE_NOT_FOUND" ? 404 : error.cCode === "INVITATION_EMAIL_FAILED" ? 502 : 409;
                 res.status(status).json({ nSuccess: false, error: { cCode: error.cCode, cMessage: error.cUserMessage } });
                 return;
             }
@@ -173,6 +171,41 @@ export class AuthController {
             res.status(201).json({ idUser: result.idUser, token, message: "Registration completed successfully" });
         } catch (error) {
             this.respondInvitationError(error, res, next);
+        }
+    };
+
+    public forgotPassword = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+        try {
+            await this._passwordRecoveryUseCase.request(isRecord(req.body) ? req.body.cEmail : undefined);
+            res.status(200).json({ nSuccess: true, cMessage: "If an eligible account exists, password recovery instructions will be sent." });
+        } catch (error) {
+            next(error);
+        }
+    };
+
+    public resetPassword = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+        try {
+            const body = req.body;
+            const keys = ["token", "cPassword", "cPasswordConfirm"];
+            if (!isRecord(body) || Object.keys(body).some(key => !keys.includes(key)) ||
+                typeof body.token !== "string" || !body.token.trim() ||
+                typeof body.cPassword !== "string" || body.cPassword.length < 5 ||
+                typeof body.cPasswordConfirm !== "string") {
+                res.status(400).json({ nSuccess: false, error: { cCode: "PASSWORD_RESET_REQUEST_INVALID", cMessage: "Invalid password reset request." } });
+                return;
+            }
+            if (body.cPassword !== body.cPasswordConfirm) {
+                res.status(400).json({ nSuccess: false, error: { cCode: "PASSWORD_RESET_REQUEST_INVALID", cMessage: "Password confirmation does not match." } });
+                return;
+            }
+            await this._passwordRecoveryUseCase.reset(body.token, body.cPassword);
+            res.status(200).json({ nSuccess: true, cMessage: "Password reset successfully." });
+        } catch (error) {
+            if (error instanceof Error && error.message === "PASSWORD_RESET_TOKEN_INVALID") {
+                res.status(400).json({ nSuccess: false, error: { cCode: "PASSWORD_RESET_TOKEN_INVALID", cMessage: "The password reset token is invalid or expired." } });
+                return;
+            }
+            next(error);
         }
     };
 
@@ -248,7 +281,7 @@ export class AuthController {
 
     public softDeleteProfile = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
-            const idUsuarioUni = Number(req.params.idUsuarioUni);
+            const idUsuarioUni = Number(req.params.idAssignment);
 
             await this._softDeleteProfileUseCase.execute(idUsuarioUni);
 
@@ -312,19 +345,18 @@ export class AuthController {
     };
 
 
-    public switchProfile = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    public switchAssignment = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
             const idUser = Number(req.user?.nId);
-            const { idActiveProfile, idActiveSystemAssignment } = req.body;
+            const idActiveAssignment = req.body.idActiveAssignment;
 
             if (!idUser) {
                 throw new appError("40101", "Usuario no autenticado", "User not authenticated", true);
             }
-            if (Object.prototype.hasOwnProperty.call(req.body, "idActiveProfile") && Object.prototype.hasOwnProperty.call(req.body, "idActiveSystemAssignment")) {
-                throw new appError("40001", "Seleccione un solo contexto", "Select exactly one active context", true);
+            if (idActiveAssignment == null || !Number.isFinite(Number(idActiveAssignment))) {
+                throw new appError("40001", "Active assignment selector required", "Provide one valid idActiveAssignment", true);
             }
-
-            const result = await this._switchProfileUseCase.execute(idUser, idActiveProfile == null ? undefined : Number(idActiveProfile), idActiveSystemAssignment == null ? undefined : Number(idActiveSystemAssignment));
+            const result = await this._switchAssignmentUseCase.execute(idUser, Number(idActiveAssignment));
 
             res.status(200).json({ nSuccess: true, data: result });
         } catch (error) {

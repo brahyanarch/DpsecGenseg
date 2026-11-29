@@ -2,6 +2,6 @@
 export interface AssignRoleDTO {
     idUser: number;
     idRol: number;
-    idOficina: number;
+    idOficina?: number | null;
     dExpiresAt?: Date | null;
 }

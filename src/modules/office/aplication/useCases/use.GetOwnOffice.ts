@@ -6,17 +6,19 @@ export class useGetOwnOffice {
     constructor(private readonly repo: portOfficeRepository) {}
 
     async execute(context: SecurityContext) {
-        this.ensureUniversityContext(context);
-        const office = await this.repo.findOwnOffice(context);
-        if (!office) {
-            throw new appError("40401", "Oficina no encontrada", "Active profile office not found", true);
+        if (context.idOficina !== null) {
+            this.ensurePermission(context, "LISTAR_OFICINAS");
+            const office = await this.repo.findOwnOffice(context);
+            if (!office) throw new appError("40401", "Oficina no encontrada", "Active profile office not found", true);
+            return [office];
         }
-        return office;
+        this.ensurePermission(context, "ADM_SYS_PRINCIPAL");
+        return this.repo.findActiveOffices();
     }
 
-    private ensureUniversityContext(context: SecurityContext): void {
-        if (context.cTipoRol !== "UNIVERSIDAD" || !context.idOficina) {
-            throw new appError("40301", "Esta operación requiere un perfil universitario", "University profile context required", true);
+    private ensurePermission(context: SecurityContext, permission: string): void {
+        if (!context.permissions.includes(permission)) {
+            throw new appError("40301", `No tienes el permiso necesario: ${permission}`, `Missing permission: ${permission}`, true);
         }
     }
 }

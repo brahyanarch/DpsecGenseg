@@ -11,3 +11,9 @@ prisma/migrations/*
 !prisma/migrations/20260926020000_add_permission_role_type/migration.sql
 !prisma/migrations/20260926030000_add_university_office_permissions/
 !prisma/migrations/20260926030000_add_university_office_permissions/migration.sql
+!prisma/migrations/20261005000000_unify_user_role_assignments/
+!prisma/migrations/20261005000000_unify_user_role_assignments/migration.sql
+!prisma/migrations/20261006000000_remove_role_type/
+!prisma/migrations/20261006000000_remove_role_type/migration.sql
+!prisma/migrations/20261017120000_password_reset_token/
+!prisma/migrations/20261017120000_password_reset_token/migration.sql

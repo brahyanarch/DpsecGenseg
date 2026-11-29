@@ -14,8 +14,10 @@ export class useAssignRole {
         const rolExists = await this._userRepo.existsRol(data.idRol);
         if (!rolExists) throw new appError("Rol inválido", "INVALID_FIELD", "idRol", true);
 
-        const oficinaExists = await this._userRepo.existsOficina(data.idOficina);
-        if (!oficinaExists) throw new appError("Oficina no encontrada", "NOT_FOUND", "idOficina", true);
+        if (data.idOficina != null) {
+            const oficinaExists = await this._userRepo.existsOficina(data.idOficina);
+            if (!oficinaExists) throw new appError("Oficina no encontrada", "NOT_FOUND", "idOficina", true);
+        }
 
         // 2. Validar regla de negocio específica: ¿Ya tiene este rol en esta oficina?
         const alreadyHasRole = await this._userRepo.hasRoleInOffice(data.idUser, data.idRol, data.idOficina);

@@ -23,7 +23,7 @@ export class useRegister {
         // 3. Crear entidad y guardar
         // Asumiendo que el ID es generado por la BD, pasamos 0 o null
         const normalizeOptional = (value?: string) => value?.trim() || null;
-        const newUser = new entUser(0, cEmail, hashedPwd, cNombre, [], [], null, true, true, 0, null, [], [], [], normalizeOptional(cDni), normalizeOptional(cAPaterno), normalizeOptional(cAMaterno));
+        const newUser = new entUser(0, cEmail, hashedPwd, cNombre, [], [], null, true, true, 0, null, [], normalizeOptional(cDni), normalizeOptional(cAPaterno), normalizeOptional(cAMaterno));
         const idUser = await this._userRepository.save(newUser);
 
         return { message: "Usuario registrado exitosamente", idUser, token: generateToken({ nId: idUser, cEmail }) };

@@ -69,10 +69,10 @@ export class useInvitationRegistration {
                         cAMaterno: data.cAMaterno?.trim() || null
                     }
                 });
-                const profile = await tx.usuarioUniversidad.create({
+                const assignment = await tx.userRoleAssignment.create({
                     data: { idUser: user.idUser, idRol: invitation.idRol, idOficina: invitation.idOficina }
                 });
-                return { idUser: user.idUser, idUsuarioUni: profile.idUsuarioUni, cEmail: user.cEmail };
+                return { idUser: user.idUser, idUserRoleAssignment: assignment.idUserRoleAssignment, cEmail: user.cEmail };
             });
         } catch (error) {
             if (error instanceof appError) throw error;
@@ -86,5 +86,5 @@ export class useInvitationRegistration {
     }
 }
 
-export const issueInvitationRegistrationToken = (data: { idUser: number; idUsuarioUni: number; cEmail: string }) =>
-    generateToken({ nId: data.idUser, cEmail: data.cEmail, idActiveProfile: data.idUsuarioUni, idActiveSystemAssignment: null });
+export const issueInvitationRegistrationToken = (data: { idUser: number; idUserRoleAssignment: number; cEmail: string }) =>
+    generateToken({ nId: data.idUser, cEmail: data.cEmail, idActiveAssignment: data.idUserRoleAssignment });
