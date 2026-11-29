@@ -1200,18 +1200,9 @@ components:
         - $ref: '#/components/schemas/RolResponse'
         - type: object
           properties:
-        lVigente:
-          type: boolean
-          example: true
-
-    PermisoListItemResponse:
-      allOf:
-        - $ref: '#/components/schemas/PermisoResponse'
-        - type: object
-          properties:
-            nRoles:
-              type: integer
-              example: 3
+            lVigente:
+              type: boolean
+              example: true
             permisos:
               type: array
               items:
@@ -1241,3 +1232,12 @@ components:
         lVigente:
           type: boolean
           example: true
+
+    PermisoListItemResponse:
+      allOf:
+        - $ref: '#/components/schemas/PermisoResponse'
+        - type: object
+          properties:
+            nRoles:
+              type: integer
+              example: 3
