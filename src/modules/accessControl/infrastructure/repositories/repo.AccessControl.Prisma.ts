@@ -100,4 +100,132 @@ export class repoAccessControlPrisma implements portAccessControlRepository {
             total
         };
     }
+
+    async findRoleByIdWithPermissions(idRol: number): Promise<{ rol: entRol, permisos: { permiso: entPermiso, lActivo: boolean }[] } | null> {
+        const rolDb = await prisma.rol.findFirst({
+            where: { idRol, lActivo: true, lVigente: true },
+            include: {
+                detallePermisos: {
+                    where: {
+                        lVigente: true,
+                        permiso: { is: { lVigente: true } }
+                    },
+                    include: { permiso: true }
+                }
+            }
+        });
+
+        if (!rolDb) {
+            return null;
+        }
+
+        const permisos = rolDb.detallePermisos
+            .map(d => ({
+                permiso: new entPermiso(d.permiso.idPermiso, d.permiso.cNombrePermiso, d.permiso.cAbrevPermiso, d.permiso.lActivo, d.permiso.lVigente),
+                lActivo: d.lActivo
+            }))
+            .sort((a, b) => a.permiso.cNombrePermiso.localeCompare(b.permiso.cNombrePermiso));
+
+        return {
+            rol: new entRol(rolDb.idRol, rolDb.cNombreRol, rolDb.cAbrevRol, rolDb.lActivo, rolDb.lVigente),
+            permisos
+        };
+    }
+
+    async updateRolePermissionStatus(idRol: number, idPermiso: number, lActivo: boolean): Promise<{ idRol: number, idPermiso: number, lActivo: boolean } | null> {
+        return prisma.$transaction(async (tx) => {
+            const rol = await tx.rol.findFirst({
+                where: { idRol, lActivo: true, lVigente: true },
+                select: { idRol: true }
+            });
+
+            if (!rol) {
+                return null;
+            }
+
+            const permiso = await tx.permiso.findFirst({
+                where: { idPermiso, lVigente: true },
+                select: { idPermiso: true }
+            });
+
+            if (!permiso) {
+                return null;
+            }
+
+            const detalle = await tx.detallePermiso.upsert({
+                where: { unique_detalle_permiso: { idRol, idPermiso } },
+                update: { lActivo },
+                create: { idRol, idPermiso, lActivo, lVigente: true }
+            });
+
+            return { idRol: detalle.idRol, idPermiso: detalle.idPermiso, lActivo: detalle.lActivo };
+        });
+    }
+
+    async findPermissionsWithScope(_context: SecurityContext, skip: number, take: number, search?: string, lActivo?: boolean): Promise<{ permisos: { permiso: entPermiso, nRoles: number }[], total: number }> {
+        const where: any = { lVigente: true };
+
+        if (typeof lActivo === "boolean") {
+            where.lActivo = lActivo;
+        }
+
+        if (search) {
+            where.OR = [
+                { cNombrePermiso: { contains: search, mode: "insensitive" } },
+                { cAbrevPermiso: { contains: search, mode: "insensitive" } }
+            ];
+        }
+
+        const [total, rows] = await prisma.$transaction([
+            prisma.permiso.count({ where }),
+            prisma.permiso.findMany({
+                where,
+                skip,
+                take,
+                orderBy: { cNombrePermiso: "asc" },
+                include: {
+                    _count: {
+                        select: { detallePermisos: { where: { lActivo: true, lVigente: true } } }
+                    }
+                }
+            })
+        ]);
+
+        return {
+            permisos: rows.map(r => ({
+                permiso: new entPermiso(r.idPermiso, r.cNombrePermiso, r.cAbrevPermiso, r.lActivo, r.lVigente),
+                nRoles: r._count.detallePermisos
+            })),
+            total
+        };
+    }
+
+    async updatePermission(idPermiso: number, data: { cAbrevPermiso?: string | null, lActivo?: boolean }): Promise<{ idPermiso: number, cNombrePermiso: string, cAbrevPermiso: string | null, lActivo: boolean, lVigente: boolean } | null> {
+        return prisma.$transaction(async (tx) => {
+            const existing = await tx.permiso.findFirst({
+                where: { idPermiso, lVigente: true },
+                select: { idPermiso: true }
+            });
+
+            if (!existing) {
+                return null;
+            }
+
+            const updated = await tx.permiso.update({
+                where: { idPermiso },
+                data: {
+                    ...(data.cAbrevPermiso !== undefined ? { cAbrevPermiso: data.cAbrevPermiso } : {}),
+                    ...(data.lActivo !== undefined ? { lActivo: data.lActivo } : {})
+                }
+            });
+
+            return {
+                idPermiso: updated.idPermiso,
+                cNombrePermiso: updated.cNombrePermiso,
+                cAbrevPermiso: updated.cAbrevPermiso,
+                lActivo: updated.lActivo,
+                lVigente: updated.lVigente
+            };
+        });
+    }
 }

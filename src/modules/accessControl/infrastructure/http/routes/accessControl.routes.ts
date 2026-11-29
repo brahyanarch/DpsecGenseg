@@ -8,7 +8,11 @@ const router = Router();
 const controller = new AccessControlController();
 
 router.get("/roles", authenticate, resolveScope, checkPermission('VER_ROLES'), controller.getRoles);
-router.post("/roles", controller.createRole);
-router.post("/permissions", controller.createPermission);
+router.get("/roles/:idRol", authenticate, resolveScope, checkPermission('VER_ROLES'), controller.getRoleById);
+router.patch("/roles/:idRol/permissions/:idPermiso", authenticate, resolveScope, checkPermission('VER_ROLES'), controller.updateRolePermission);
+router.get("/permissions", authenticate, resolveScope, checkPermission('VER_ROLES'), controller.getPermissions);
+router.patch("/permissions/:idPermiso", authenticate, resolveScope, checkPermission('VER_ROLES'), controller.updatePermission);
+router.post("/roles", authenticate, controller.createRole);
+router.post("/permissions", authenticate, controller.createPermission);
 
 export default router;

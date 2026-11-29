@@ -545,7 +545,7 @@ paths:
       tags:
         - AccessControl
       summary: Crear Rol
-      description: Crea un nuevo rol y lo asocia automaticamente a todos los permisos vigentes.
+      description: Crea un nuevo rol y lo asocia automaticamente a todos los permisos vigentes. Requires a valid Bearer token.
       requestBody:
         required: true
         content:
@@ -575,12 +575,180 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /v1/access-control/roles/{idRol}:
+    get:
+      tags:
+        - AccessControl
+      summary: Obtener Rol por ID
+      description: Returns an active, current role with its active, current permissions. Requires the VER_ROLES permission.
+      parameters:
+        - name: idRol
+          in: path
+          required: true
+          description: Identificador del rol.
+          schema:
+            type: integer
+            minimum: 1
+          example: 1
+      responses:
+        '200':
+          description: Detalle del rol obtenido correctamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nSuccess:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/RolDetailResponse'
+        '401':
+          $ref: '#/components/responses/AppError'
+        '403':
+          $ref: '#/components/responses/AppError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/access-control/roles/{idRol}/permissions/{idPermiso}:
+    patch:
+      tags:
+        - AccessControl
+      summary: Activar o desactivar un permiso en un rol
+      description: Sets the explicit lActivo value of the role-permission link. Requires the VER_ROLES permission. Sending the same value twice is idempotent; this is not a toggle.
+      parameters:
+        - name: idRol
+          in: path
+          required: true
+          description: Identificador del rol.
+          schema:
+            type: integer
+            minimum: 1
+          example: 2
+        - name: idPermiso
+          in: path
+          required: true
+          description: Identificador del permiso.
+          schema:
+            type: integer
+            minimum: 1
+          example: 5
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lActivo]
+              additionalProperties: false
+              properties:
+                lActivo:
+                  type: boolean
+                  example: false
+      responses:
+        '200':
+          description: Estado del permiso en el rol actualizado correctamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nSuccess:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      idRol:
+                        type: integer
+                        example: 2
+                      idPermiso:
+                        type: integer
+                        example: 5
+                      lActivo:
+                        type: boolean
+                        example: false
+        '401':
+          $ref: '#/components/responses/AppError'
+        '403':
+          $ref: '#/components/responses/AppError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /v1/access-control/permissions:
+    get:
+      tags:
+        - AccessControl
+      summary: Listar Permisos
+      description: Returns current permissions with pagination, optional text search and optional lActivo filter. Requires the VER_ROLES permission.
+      parameters:
+        - name: page
+          in: query
+          description: Numero de pagina a recuperar.
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          example: 1
+        - name: limit
+          in: query
+          description: Cantidad de registros por pagina (1-100).
+          schema:
+            type: integer
+            default: 10
+            minimum: 1
+            maximum: 100
+          example: 10
+        - name: search
+          in: query
+          description: Texto a buscar en nombre o abreviatura del permiso.
+          schema:
+            type: string
+          example: USUARIOS
+        - name: lActivo
+          in: query
+          description: Filtra por estado activo del permiso.
+          schema:
+            type: boolean
+          example: true
+      responses:
+        '200':
+          description: Lista de permisos obtenida correctamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nSuccess:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      permissions:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/PermisoListItemResponse'
+                      total:
+                        type: integer
+                        example: 12
+                      page:
+                        type: integer
+                        example: 1
+                      totalPages:
+                        type: integer
+                        example: 2
+        '401':
+          $ref: '#/components/responses/AppError'
+        '403':
+          $ref: '#/components/responses/AppError'
+        '500':
+          $ref: '#/components/responses/InternalError'
     post:
       tags:
         - AccessControl
       summary: Crear Permiso
-      description: Crea un nuevo permiso y lo asocia automaticamente a todos los roles vigentes.
+      description: Crea un nuevo permiso y lo asocia automaticamente a todos los roles vigentes. Requires a valid Bearer token.
       requestBody:
         required: true
         content:
@@ -606,6 +774,58 @@ paths:
               schema:
                 $ref: '#/components/schemas/MessageResponse'
         '401':
+          $ref: '#/components/responses/AppError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/access-control/permissions/{idPermiso}:
+    patch:
+      tags:
+        - AccessControl
+      summary: Editar un permiso
+      description: Partially updates cAbrevPermiso and/or lActivo. cNombrePermiso is intentionally not editable because it is used as an authorization identifier. Requires the VER_ROLES permission.
+      parameters:
+        - name: idPermiso
+          in: path
+          required: true
+          description: Identificador del permiso.
+          schema:
+            type: integer
+            minimum: 1
+          example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                cAbrevPermiso:
+                  type: string
+                  nullable: true
+                  maxLength: 50
+                  example: ver_roles
+                lActivo:
+                  type: boolean
+                  example: false
+      responses:
+        '200':
+          description: Permiso actualizado correctamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nSuccess:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/PermisoResponse'
+        '401':
+          $ref: '#/components/responses/AppError'
+        '403':
           $ref: '#/components/responses/AppError'
         '500':
           $ref: '#/components/responses/InternalError'
@@ -972,5 +1192,52 @@ components:
           type: string
           example: Admin
         lActivo:
+          type: boolean
+          example: true
+
+    RolDetailResponse:
+      allOf:
+        - $ref: '#/components/schemas/RolResponse'
+        - type: object
+          properties:
+        lVigente:
+          type: boolean
+          example: true
+
+    PermisoListItemResponse:
+      allOf:
+        - $ref: '#/components/schemas/PermisoResponse'
+        - type: object
+          properties:
+            nRoles:
+              type: integer
+              example: 3
+            permisos:
+              type: array
+              items:
+                $ref: '#/components/schemas/PermisoResponse'
+            totalPermisos:
+              type: integer
+              example: 12
+            totalActivos:
+              type: integer
+              example: 10
+
+    PermisoResponse:
+      type: object
+      properties:
+        idPermiso:
+          type: integer
+          example: 1
+        cNombrePermiso:
+          type: string
+          example: VER_ROLES
+        cAbrevPermiso:
+          type: string
+          example: VER_ROLES
+        lActivo:
+          type: boolean
+          example: true
+        lVigente:
           type: boolean
           example: true
