@@ -835,10 +835,40 @@ paths:
       tags:
         - Oficinas
       summary: Listar oficinas visibles
-      description: Office-scoped contexts require LISTAR_OFICINAS and receive their active office in a one-element array. Global contexts require ADM_SYS_PRINCIPAL and receive all active, current offices.
+      description: Office-scoped contexts require LISTAR_OFICINAS and receive their own office with total 1. Global contexts require ADM_SYS_PRINCIPAL and receive a paginated, searchable list with assignment and pending invitation counts.
+      parameters:
+        - name: page
+          in: query
+          description: Numero de pagina a recuperar.
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          example: 1
+        - name: limit
+          in: query
+          description: Cantidad de registros por pagina (1-100).
+          schema:
+            type: integer
+            default: 10
+            minimum: 1
+            maximum: 100
+          example: 10
+        - name: search
+          in: query
+          description: Texto a buscar en nombre o abreviatura de la oficina.
+          schema:
+            type: string
+          example: CENTRAL
+        - name: lActivo
+          in: query
+          description: Filtra por estado activo de la oficina.
+          schema:
+            type: boolean
+          example: true
       responses:
         '200':
-          description: Array of offices visible to the caller.
+          description: Paginated offices visible to the caller.
           content:
             application/json:
               schema:
@@ -849,12 +879,70 @@ paths:
                     type: boolean
                     example: true
                   data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/OfficeResponse'
+                    type: object
+                    properties:
+                      oficinas:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/OfficeListItemResponse'
+                      total:
+                        type: integer
+                        example: 5
+                      page:
+                        type: integer
+                        example: 1
+                      totalPages:
+                        type: integer
+                        example: 1
         '401':
           $ref: '#/components/responses/AppError'
         '403':
+          $ref: '#/components/responses/AppError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      tags:
+        - Oficinas
+      summary: Crear oficina
+      description: Requires ADM_SYS_PRINCIPAL. Creates an active, current office.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cNombreOficina, cAbrevOficina]
+              additionalProperties: false
+              properties:
+                cNombreOficina:
+                  type: string
+                  maxLength: 100
+                  example: Oficina Central
+                cAbrevOficina:
+                  type: string
+                  maxLength: 20
+                  example: OC
+      responses:
+        '201':
+          description: Oficina creada correctamente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nSuccess:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/OfficeResponse'
+        '400':
+          $ref: '#/components/responses/AppError'
+        '401':
+          $ref: '#/components/responses/AppError'
+        '403':
+          $ref: '#/components/responses/AppError'
+        '409':
           $ref: '#/components/responses/AppError'
         '500':
           $ref: '#/components/responses/InternalError'
@@ -874,7 +962,7 @@ paths:
             minimum: 1
       responses:
         '200':
-          description: Office details.
+          description: Office details with people counts.
           content:
             application/json:
               schema:
@@ -884,7 +972,7 @@ paths:
                     type: boolean
                     example: true
                   data:
-                    $ref: '#/components/schemas/OfficeResponse'
+                    $ref: '#/components/schemas/OfficeListItemResponse'
         '401':
           $ref: '#/components/responses/AppError'
         '403':
@@ -896,8 +984,8 @@ paths:
     patch:
       tags:
         - Oficinas
-      summary: Modificar oficina propia
-      description: Requires EDITAR_OFICINA_PROPIA in an office-scoped context; global editing is not permitted.
+      summary: Modificar una oficina
+      description: Office-scoped contexts require EDITAR_OFICINA_PROPIA and may edit only their own office. Global contexts require ADM_SYS_PRINCIPAL and may edit any current office. Status changes use the dedicated /status endpoint.
       parameters:
         - name: idOficina
           in: path
@@ -919,9 +1007,217 @@ paths:
       responses:
         '200':
           description: Updated office.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nSuccess:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/OfficeResponse'
         '401':
           $ref: '#/components/responses/AppError'
         '403':
+          $ref: '#/components/responses/AppError'
+        '404':
+          $ref: '#/components/responses/AppError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/oficinas/{idOficina}/status:
+    patch:
+      tags:
+        - Oficinas
+      summary: Activar o desactivar una oficina
+      description: Requires ADM_SYS_PRINCIPAL. Deactivation (lActivo false) is blocked with a 409 conflict when the office still has active, non-expired assignments, and reports how many there are.
+      parameters:
+        - name: idOficina
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lActivo]
+              additionalProperties: false
+              properties:
+                lActivo:
+                  type: boolean
+                  example: false
+      responses:
+        '200':
+          description: Estado de la oficina actualizado.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nSuccess:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/OfficeResponse'
+        '401':
+          $ref: '#/components/responses/AppError'
+        '403':
+          $ref: '#/components/responses/AppError'
+        '404':
+          $ref: '#/components/responses/AppError'
+        '409':
+          $ref: '#/components/responses/AppError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/oficinas/{idOficina}/asignaciones:
+    get:
+      tags:
+        - Oficinas
+      summary: Listar personas asignadas a una oficina
+      description: Requires ADM_SYS_PRINCIPAL. Returns paginated role assignments linked to the office, with the user's email and name.
+      parameters:
+        - name: idOficina
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          example: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+            minimum: 1
+            maximum: 100
+          example: 10
+        - name: search
+          in: query
+          description: Texto a buscar en email o nombre del usuario.
+          schema:
+            type: string
+          example: juan
+        - name: lActivo
+          in: query
+          description: Filtra por estado activo de la asignacion.
+          schema:
+            type: boolean
+          example: true
+      responses:
+        '200':
+          description: Paginated assignments for the office.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nSuccess:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      asignaciones:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/OfficeAssignmentResponse'
+                      total:
+                        type: integer
+                        example: 4
+                      page:
+                        type: integer
+                        example: 1
+                      totalPages:
+                        type: integer
+                        example: 1
+        '401':
+          $ref: '#/components/responses/AppError'
+        '403':
+          $ref: '#/components/responses/AppError'
+        '404':
+          $ref: '#/components/responses/AppError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/oficinas/{idOficina}/invitaciones:
+    get:
+      tags:
+        - Oficinas
+      summary: Listar invitaciones de una oficina
+      description: Requires ADM_SYS_PRINCIPAL. Returns paginated invitations for the office, optionally filtered by estado (pendiente, usada, expirada).
+      parameters:
+        - name: idOficina
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          example: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+            minimum: 1
+            maximum: 100
+          example: 10
+        - name: estado
+          in: query
+          description: Filtra por estado de la invitacion.
+          schema:
+            type: string
+            enum: [pendiente, usada, expirada]
+          example: pendiente
+      responses:
+        '200':
+          description: Paginated invitations for the office.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nSuccess:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      invitaciones:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/OfficeInvitationResponse'
+                      total:
+                        type: integer
+                        example: 2
+                      page:
+                        type: integer
+                        example: 1
+                      totalPages:
+                        type: integer
+                        example: 1
+        '401':
+          $ref: '#/components/responses/AppError'
+        '403':
+          $ref: '#/components/responses/AppError'
+        '404':
           $ref: '#/components/responses/AppError'
         '500':
           $ref: '#/components/responses/InternalError'
@@ -994,6 +1290,91 @@ components:
         lVigente:
           type: boolean
           example: true
+
+    OfficeListItemResponse:
+      allOf:
+        - $ref: '#/components/schemas/OfficeResponse'
+        - type: object
+          properties:
+            nUsuariosAsignados:
+              type: integer
+              description: Distinct users with at least one active, current, non-expired assignment to the office.
+              example: 4
+            nInvitacionesPendientes:
+              type: integer
+              description: Invitations that are not used and not expired.
+              example: 1
+            nInvitacionesUsadas:
+              type: integer
+              description: Invitations already consumed by a registration.
+              example: 2
+
+    OfficeAssignmentResponse:
+      type: object
+      properties:
+        idUserRoleAssignment:
+          type: integer
+          example: 10
+        idUser:
+          type: integer
+          example: 5
+        cEmail:
+          type: string
+          format: email
+          example: juan@genseg.com
+        cNombre:
+          type: string
+          nullable: true
+          example: Juan Perez
+        idRol:
+          type: integer
+          example: 2
+        cNombreRol:
+          type: string
+          example: SUB_ADMIN
+        lActivo:
+          type: boolean
+          example: true
+        lVigente:
+          type: boolean
+          example: true
+        dExpiresAt:
+          type: string
+          format: date-time
+          nullable: true
+          example: null
+
+    OfficeInvitationResponse:
+      type: object
+      properties:
+        idInvitation:
+          type: integer
+          example: 7
+        cEmail:
+          type: string
+          format: email
+          example: nuevo@genseg.com
+        idRol:
+          type: integer
+          example: 3
+        cNombreRol:
+          type: string
+          example: PERSONAL_PLANTA
+        dExpiresAt:
+          type: string
+          format: date-time
+          example: 2026-12-31T23:59:59.000Z
+        lIsUsed:
+          type: boolean
+          example: false
+        lPendiente:
+          type: boolean
+          example: true
+        dCreatedAt:
+          type: string
+          format: date-time
+          example: 2026-11-29T10:00:00.000Z
+
     RegisterRequest:
       type: object
       required:

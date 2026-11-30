@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Genseg - Proyectos por alcance (prototipo)</title>
+<style>
+    :root {
+        --bg: #f4f6f9;
+        --surface: #ffffff;
+        --border: #dfe4ec;
+        --text: #1f2733;
+        --muted: #64748b;
+        --primary: #1d4ed8;
+        --primary-soft: #e8efff;
+        --global: #475569;
+        --global-soft: #eef1f5;
+        --oficina: #1d4ed8;
+        --oficina-soft: #e8efff;
+        --unidad: #0f766e;
+        --unidad-soft: #e0f2f0;
+        --personal: #b45309;
+        --personal-soft: #fdf0dc;
+        --danger: #b91c1c;
+        --radius: 10px;
+        --shadow: 0 1px 2px rgba(15, 23, 42, .06), 0 8px 24px rgba(15, 23, 42, .06);
+    }
+    * { box-sizing: border-box; }
+    body {
+        margin: 0;
+        font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        font-size: 14px;
+        line-height: 1.45;
+    }
+    header.topbar {
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+        padding: 14px 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+        width: 36px; height: 36px; border-radius: 9px;
+        background: var(--primary); color: #fff;
+        display: grid; place-items: center;
+        font-weight: 700; letter-spacing: .5px;
+    }
+    .brand h1 { font-size: 16px; margin: 0; }
+    .brand p { margin: 0; font-size: 12px; color: var(--muted); }
+    .pill {
+        font-size: 11px; font-weight: 600; text-transform: uppercase;
+        letter-spacing: .06em; color: var(--muted);
+        border: 1px solid var(--border); border-radius: 999px;
+        padding: 4px 10px; background: var(--bg);
+    }
+    main { padding: 22px 24px 48px; max-width: 1180px; margin: 0 auto; }
+
+    .note {
+        background: #fffbe8; border: 1px solid #f2e2a8; color: #6b5310;
+        border-radius: var(--radius); padding: 10px 14px; margin-bottom: 18px;
+        font-size: 13px;
+    }
+
+    .toolbar {
+        display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+        margin-bottom: 14px;
+    }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tab {
+        border: 1px solid var(--border); background: var(--surface);
+        color: var(--muted); padding: 8px 12px; border-radius: 8px;
+        cursor: pointer; font-size: 13px; font-weight: 600;
+    }
+    .tab:hover { border-color: #c3cddd; }
+    .tab[aria-selected="true"] {
+        background: var(--primary); border-color: var(--primary); color: #fff;
+    }
+    .spacer { flex: 1; }
+    .search {
+        position: relative; min-width: 240px;
+    }
+    .search input {
+        width: 100%; padding: 9px 12px 9px 34px;
+        border: 1px solid var(--border); border-radius: 8px;
+        background: var(--surface); font-size: 13px; color: var(--text);
+    }
+    .search input:focus, select:focus, input:focus, textarea:focus {
+        outline: 2px solid var(--primary-soft); border-color: var(--primary);
+    }
+    .search svg { position: absolute; left: 10px; top: 9px; opacity: .5; }
+
+    .btn {
+        border: 1px solid var(--border); background: var(--surface); color: var(--text);
+        padding: 9px 14px; border-radius: 8px; font-size: 13px; font-weight: 600;
+        cursor: pointer;
+    }
+    .btn:hover { background: #f8fafc; }
+    .btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn.primary:hover { background: #1a44bd; }
+    .btn.ghost { background: transparent; }
+    .btn.small { padding: 6px 10px; font-size: 12px; }
+
+    .card {
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: var(--radius); box-shadow: var(--shadow);
+        overflow: hidden;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    thead th {
+        text-align: left; font-size: 11px; text-transform: uppercase;
+        letter-spacing: .06em; color: var(--muted); font-weight: 700;
+        padding: 12px 16px; background: #fafbfd; border-bottom: 1px solid var(--border);
+        white-space: nowrap;
+    }
+    tbody td { padding: 13px 16px; border-bottom: 1px solid #edf1f6; vertical-align: top; }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: #fbfcfe; }
+    .proj-name { font-weight: 600; }
+    .proj-desc { color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .alcance { color: var(--muted); font-size: 13px; }
+    .row-actions { display: flex; gap: 6px; justify-content: flex-end; }
+    .link-btn {
+        border: none; background: transparent; color: var(--primary);
+        font-size: 12px; font-weight: 600; cursor: pointer; padding: 4px 6px; border-radius: 6px;
+    }
+    .link-btn:hover { background: var(--primary-soft); }
+
+    .badge {
+        display: inline-flex; align-items: center; gap: 6px;
+        font-size: 12px; font-weight: 600; border-radius: 999px;
+        padding: 3px 10px; white-space: nowrap;
+    }
+    .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .badge.GLOBAL { color: var(--global); background: var(--global-soft); }
+    .badge.OFICINA { color: var(--oficina); background: var(--oficina-soft); }
+    .badge.UNIDAD { color: var(--unidad); background: var(--unidad-soft); }
+    .badge.PERSONAL { color: var(--personal); background: var(--personal-soft); }
+
+    .status { font-size: 12px; color: var(--muted); }
+    .status b { color: var(--text); font-weight: 600; }
+
+    .empty {
+        padding: 44px 20px; text-align: center; color: var(--muted);
+    }
+    .empty h3 { margin: 0 0 6px; color: var(--text); font-size: 15px; }
+    .footer-note { margin-top: 14px; font-size: 12px; color: var(--muted); }
+
+    /* Dialog */
+    dialog {
+        border: none; border-radius: 14px; padding: 0;
+        width: min(680px, calc(100vw - 32px));
+        box-shadow: 0 24px 64px rgba(15, 23, 42, .28);
+        background: var(--surface); color: var(--text);
+    }
+    dialog::backdrop { background: rgba(15, 23, 42, .45); }
+    .dlg-head {
+        padding: 18px 22px; border-bottom: 1px solid var(--border);
+        display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+    }
+    .dlg-head h2 { font-size: 16px; margin: 0 0 3px; }
+    .dlg-head p { margin: 0; font-size: 12px; color: var(--muted); }
+    .dlg-body { padding: 20px 22px; max-height: min(66vh, 560px); overflow: auto; }
+    .dlg-foot {
+        padding: 14px 22px; border-top: 1px solid var(--border);
+        display: flex; justify-content: flex-end; gap: 10px; background: #fafbfd;
+    }
+    .close-x { border: none; background: transparent; font-size: 20px; line-height: 1; cursor: pointer; color: var(--muted); }
+    .close-x:hover { color: var(--text); }
+
+    .field { margin-bottom: 16px; }
+    .field > label, .label {
+        display: block; font-size: 12px; font-weight: 700;
+        color: #334155; margin-bottom: 6px; letter-spacing: .01em;
+    }
+    .req { color: var(--danger); }
+    input[type="text"], select, textarea {
+        width: 100%; padding: 9px 11px; border: 1px solid var(--border);
+        border-radius: 8px; font: inherit; color: var(--text); background: #fff;
+    }
+    textarea { resize: vertical; min-height: 74px; }
+    .hint { font-size: 11.5px; color: var(--muted); margin-top: 5px; }
+    .error-text { font-size: 12px; color: var(--danger); margin-top: 5px; display: none; }
+    .error-text.show { display: block; }
+
+    .ambitos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .ambito-card {
+        position: relative; border: 1px solid var(--border); border-radius: 10px;
+        padding: 11px 12px 11px 40px; cursor: pointer; background: #fff;
+    }
+    .ambito-card:hover { border-color: #c3cddd; }
+    .ambito-card input { position: absolute; opacity: 0; pointer-events: none; }
+    .ambito-card .dot {
+        position: absolute; left: 14px; top: 14px; width: 14px; height: 14px;
+        border: 2px solid #c3cddd; border-radius: 50%;
+    }
+    .ambito-card b { display: block; font-size: 13px; }
+    .ambito-card span { font-size: 11.5px; color: var(--muted); }
+    .ambito-card.checked { border-color: var(--primary); background: var(--primary-soft); }
+    .ambito-card.checked .dot { border-color: var(--primary); }
+    .ambito-card.checked .dot::after {
+        content: ""; position: absolute; inset: 3px; background: var(--primary); border-radius: 50%;
+    }
+
+    .conditional {
+        border: 1px dashed var(--border); border-radius: 10px;
+        padding: 14px; margin-bottom: 16px; background: #fbfcfe;
+    }
+    .conditional[hidden] { display: none; }
+    .conditional h4 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+
+    .payload {
+        background: #0f172a; color: #d7e3f4; border-radius: 10px;
+        padding: 12px 14px; font-family: "Cascadia Code", Consolas, monospace;
+        font-size: 12px; overflow: auto; margin: 4px 0 0;
+    }
+    .payload .k { color: #93c5fd; }
+    .payload .n { color: #fca5a5; }
+
+    .toast {
+        position: fixed; right: 22px; bottom: 22px; background: #0f172a; color: #fff;
+        padding: 11px 16px; border-radius: 10px; font-size: 13px;
+        box-shadow: 0 10px 30px rgba(15, 23, 42, .3);
+        opacity: 0; transform: translateY(8px); transition: .2s ease; pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 780px) {
+        .ambitos, .grid-3, .grid-2 { grid-template-columns: 1fr; }
+        .hide-sm { display: none; }
+        main { padding: 16px; }
+    }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+    <div class="brand">
+        <div class="brand-mark">GS</div>
+        <div>
+            <h1>Proyectos</h1>
+            <p>Clasificación por alcance: institucional, oficina, unidad académica y personal</p>
+        </div>
+    </div>
+    <span class="pill">Prototipo - datos de ejemplo</span>
+</header>
+
+<main>
+    <div class="note">
+        Este HTML no llama al backend. Muestra cómo se vería la pantalla de proyectos y qué payload enviaría el formulario.
+        La columna <strong>Alcance</strong> es la que define la visibilidad del proyecto.
+    </div>
+
+    <div class="toolbar">
+        <div class="tabs" role="tablist" aria-label="Filtro por alcance">
+            <button class="tab" role="tab" data-filtro="TODOS" aria-selected="true">Todos</button>
+            <button class="tab" role="tab" data-filtro="GLOBAL" aria-selected="false">Global</button>
+            <button class="tab" role="tab" data-filtro="OFICINA" aria-selected="false">Oficina</button>
+            <button class="tab" role="tab" data-filtro="UNIDAD" aria-selected="false">Unidad académica</button>
+            <button class="tab" role="tab" data-filtro="PERSONAL" aria-selected="false">Personal</button>
+        </div>
+        <div class="spacer"></div>
+        <div class="search">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="7"></circle><line x1="20" y1="20" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input id="busqueda" type="text" placeholder="Buscar por proyecto, alcance o responsable" />
+        </div>
+        <button class="btn primary" id="btn-nuevo">Nuevo proyecto</button>
+    </div>
+
+    <div class="card">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 38%">Proyecto</th>
+                    <th>Ámbito</th>
+                    <th>Alcance</th>
+                    <th class="hide-sm">Responsable</th>
+                    <th class="hide-sm">Estado</th>
+                    <th style="text-align: right">Acciones</th>
+                </tr>
+            </thead>
+            <tbody id="filas"></tbody>
+        </table>
+        <div class="empty" id="vacio" hidden>
+            <h3>Sin proyectos para este filtro</h3>
+            <p>Probá con otro ámbito o limpiá la búsqueda.</p>
+        </div>
+    </div>
+
+    <p class="footer-note">
+        Regla del modelo: <code>GLOBAL</code> no apunta a ninguna entidad;
+        <code>OFICINA</code> apunta a una oficina; <code>UNIDAD</code> apunta al programa de estudio;
+        <code>PERSONAL</code> apunta a un usuario. Solo el dueño ve los personales.
+    </p>
+</main>
+
+<dialog id="dialogo">
+    <form id="form-proyecto" method="dialog" novalidate>
+        <div class="dlg-head">
+            <div>
+                <h2 id="dlg-titulo">Nuevo proyecto</h2>
+                <p>Elegí el alcance. Eso define quién puede verlo.</p>
+            </div>
+            <button type="button" class="close-x" id="btn-cerrar" aria-label="Cerrar">&times;</button>
+        </div>
+
+        <div class="dlg-body">
+            <div class="field">
+                <label for="cNombre">Nombre del proyecto <span class="req">*</span></label>
+                <input id="cNombre" name="cNombre" type="text" maxlength="150" placeholder="Ej. Repositorio institucional de investigaciones" />
+                <div class="error-text" id="err-nombre">El nombre es obligatorio.</div>
+            </div>
+
+            <div class="field">
+                <label for="cDescripcion">Descripción</label>
+                <textarea id="cDescripcion" name="cDescripcion" maxlength="500" placeholder="Objetivo, alcance o notas breves"></textarea>
+            </div>
+
+            <div class="field">
+                <span class="label">Ámbito <span class="req">*</span></span>
+                <div class="ambitos" id="ambitos">
+                    <label class="ambito-card">
+                        <input type="radio" name="ambito" value="GLOBAL" />
+                        <span class="dot"></span>
+                        <b>Global</b>
+                        <span>Institucional. Lo ve toda la universidad.</span>
+                    </label>
+                    <label class="ambito-card">
+                        <input type="radio" name="ambito" value="OFICINA" />
+                        <span class="dot"></span>
+                        <b>Oficina</b>
+                        <span>Lo ve solo el personal de una oficina.</span>
+                    </label>
+                    <label class="ambito-card">
+                        <input type="radio" name="ambito" value="UNIDAD" />
+                        <span class="dot"></span>
+                        <b>Unidad académica</b>
+                        <span>Facultad, escuela o programa de estudio.</span>
+                    </label>
+                    <label class="ambito-card">
+                        <input type="radio" name="ambito" value="PERSONAL" />
+                        <span class="dot"></span>
+                        <b>Personal</b>
+                        <span>Solo el dueño del proyecto.</span>
+                    </label>
+                </div>
+                <div class="error-text" id="err-ambito">Elegí un ámbito.</div>
+            </div>
+
+            <div class="conditional" id="panel-oficina" hidden>
+                <h4>Oficina dueña</h4>
+                <div class="field" style="margin-bottom:0">
+                    <label for="idOficina">Oficina <span class="req">*</span></label>
+                    <select id="idOficina">
+                        <option value="">Seleccioná una oficina</option>
+                        <option value="1">Oficina Central</option>
+                        <option value="2">Oficina de Recursos Humanos</option>
+                        <option value="3">Oficina de Sistemas</option>
+                        <option value="4">Oficina de Investigación</option>
+                    </select>
+                    <div class="error-text" id="err-oficina">Seleccioná una oficina.</div>
+                </div>
+            </div>
+
+            <div class="conditional" id="panel-unidad" hidden>
+                <h4>Unidad académica</h4>
+                <div class="grid-3">
+                    <div>
+                        <label for="idFacultad">Facultad</label>
+                        <select id="idFacultad"><option value="">Seleccioná</option></select>
+                    </div>
+                    <div>
+                        <label for="idEscuela">Escuela profesional</label>
+                        <select id="idEscuela" disabled><option value="">Seleccioná</option></select>
+                    </div>
+                    <div>
+                        <label for="idPrograma">Programa de estudio</label>
+                        <select id="idPrograma" disabled><option value="">Seleccioná</option></select>
+                    </div>
+                </div>
+                <div class="hint">Se guarda el programa de estudio como unidad dueña del proyecto.</div>
+                <div class="error-text" id="err-unidad">Seleccioná facultad, escuela y programa.</div>
+            </div>
+
+            <div class="conditional" id="panel-personal" hidden>
+                <h4>Dueño del proyecto</h4>
+                <div class="field" style="margin-bottom:0">
+                    <label for="idUserDueno">Usuario <span class="req">*</span></label>
+                    <select id="idUserDueno">
+                        <option value="">Seleccioná un usuario</option>
+                        <option value="10">Luis Ramírez (yo)</option>
+                        <option value="11">Ana Torres</option>
+                        <option value="12">Jorge Paredes</option>
+                    </select>
+                    <div class="error-text" id="err-personal">Seleccioná al dueño.</div>
+                </div>
+            </div>
+
+            <div class="field" style="margin-bottom:0">
+                <span class="label">Payload que enviaría el frontend</span>
+                <pre class="payload" id="payload"></pre>
+            </div>
+        </div>
+
+        <div class="dlg-foot">
+            <button type="button" class="btn ghost" id="btn-cancelar">Cancelar</button>
+            <button type="submit" class="btn primary" id="btn-guardar">Guardar proyecto</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="dlg-payload">
+    <div class="dlg-head">
+        <div>
+            <h2>Payload del proyecto</h2>
+            <p>Esto es lo que enviaría el frontend al backend.</p>
+        </div>
+        <button type="button" class="close-x" id="btn-cerrar-payload" aria-label="Cerrar">&times;</button>
+    </div>
+    <div class="dlg-body">
+        <pre class="payload" id="payload-ver"></pre>
+    </div>
+    <div class="dlg-foot">
+        <button type="button" class="btn" id="btn-cerrar-payload-2">Cerrar</button>
+    </div>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script>
+    const UNIDADES = [
+        {
+            id: 1, nombre: "Facultad de Ingeniería", escuelas: [
+                { id: 11, nombre: "Escuela Profesional de Ingeniería Ambiental", programas: [
+                    { id: 111, nombre: "Programa de Estudios de Ingeniería Ambiental" }
+                ]},
+                { id: 12, nombre: "Escuela Profesional de Ingeniería de Sistemas", programas: [
+                    { id: 121, nombre: "Programa de Estudios de Ingeniería de Sistemas" },
+                    { id: 122, nombre: "Programa de Estudios de Ingeniería de Software" }
+                ]},
+                { id: 13, nombre: "Escuela Profesional de Ingeniería Civil", programas: [
+                    { id: 131, nombre: "Programa de Estudios de Ingeniería Civil" }
+                ]}
+            ]
+        },
+        {
+            id: 2, nombre: "Facultad de Ciencias de la Salud", escuelas: [
+                { id: 21, nombre: "Escuela Profesional de Enfermería", programas: [
+                    { id: 211, nombre: "Programa de Estudios de Enfermería" }
+                ]},
+                { id: 22, nombre: "Escuela Profesional de Medicina Humana", programas: [
+                    { id: 221, nombre: "Programa de Estudios de Medicina Humana" }
+                ]}
+            ]
+        },
+        {
+            id: 3, nombre: "Facultad de Ciencias Empresariales", escuelas: [
+                { id: 31, nombre: "Escuela Profesional de Administración", programas: [
+                    { id: 311, nombre: "Programa de Estudios de Administración" }
+                ]},
+                { id: 32, nombre: "Escuela Profesional de Contabilidad", programas: [
+                    { id: 321, nombre: "Programa de Estudios de Contabilidad" }
+                ]}
+            ]
+        }
+    ];
+
+    const OFICINAS = {
+        1: "Oficina Central",
+        2: "Oficina de Recursos Humanos",
+        3: "Oficina de Sistemas",
+        4: "Oficina de Investigación"
+    };
+
+    const PROYECTOS = [
+        {
+            id: 1, cNombre: "Repositorio institucional de investigaciones",
+            cDescripcion: "Acceso público a producción científica de todas las facultades.",
+            ambito: "GLOBAL", alcance: "Toda la institución", responsable: "Oficina de Sistemas", estado: "Activo",
+            payload: { cNombre: "Repositorio institucional de investigaciones", cDescripcion: "Acceso público a producción científica de todas las facultades.", ambito: "GLOBAL", idOficina: null, idUnidad: null, idUserDueno: null }
+        },
+        {
+            id: 2, cNombre: "Calidad de agua en cuencas locales",
+            cDescripcion: "Monitoreo de parámetros fisicoquímicos en tres cuencas.",
+            ambito: "UNIDAD", alcance: "Ingeniería / Ing. Ambiental / Ing. Ambiental", responsable: "Ana Torres", estado: "Activo",
+            payload: { cNombre: "Calidad de agua en cuencas locales", cDescripcion: "Monitoreo de parámetros fisicoquímicos en tres cuencas.", ambito: "UNIDAD", idOficina: null, idUnidad: 111, idUserDueno: null }
+        },
+        {
+            id: 3, cNombre: "Plan de capacitación docente 2027",
+            cDescripcion: "Programa anual de formación interna.",
+            ambito: "OFICINA", alcance: "Oficina de Recursos Humanos", responsable: "Jorge Paredes", estado: "Activo",
+            payload: { cNombre: "Plan de capacitación docente 2027", cDescripcion: "Programa anual de formación interna.", ambito: "OFICINA", idOficina: 2, idUnidad: null, idUserDueno: null }
+        },
+        {
+            id: 4, cNombre: "Modelo de riesgo crediticio",
+            cDescripcion: "Trabajo de investigación individual. Borrador.",
+            ambito: "PERSONAL", alcance: "Luis Ramírez (solo dueño)", responsable: "Luis Ramírez", estado: "Borrador",
+            payload: { cNombre: "Modelo de riesgo crediticio", cDescripcion: "Trabajo de investigación individual. Borrador.", ambito: "PERSONAL", idOficina: null, idUnidad: null, idUserDueno: 10 }
+        },
+        {
+            id: 5, cNombre: "Sistema de gestión documentaria",
+            cDescripcion: "Digitalización y trazabilidad de expedientes.",
+            ambito: "GLOBAL", alcance: "Toda la institución", responsable: "Oficina de Sistemas", estado: "Activo",
+            payload: { cNombre: "Sistema de gestión documentaria", cDescripcion: "Digitalización y trazabilidad de expedientes.", ambito: "GLOBAL", idOficina: null, idUnidad: null, idUserDueno: null }
+        }
+    ];
+
+    const ETIQUETA_AMBITO = {
+        GLOBAL: "Global",
+        OFICINA: "Oficina",
+        UNIDAD: "Unidad académica",
+        PERSONAL: "Personal"
+    };
+
+    let filtro = "TODOS";
+    let busqueda = "";
+    let editando = null;
+
+    const $ = (sel) => document.querySelector(sel);
+    const filas = $("#filas");
+    const vacio = $("#vacio");
+    const dialogo = $("#dialogo");
+    const form = $("#form-proyecto");
+
+    function escapar(texto) {
+        return String(texto ?? "").replace(/[&<>"']/g, (c) => ({
+            "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        }[c]));
+    }
+
+    function visibles() {
+        const q = busqueda.trim().toLowerCase();
+        return PROYECTOS.filter((p) => {
+            const coincideFiltro = filtro === "TODOS" || p.ambito === filtro;
+            const texto = [p.cNombre, p.cDescripcion, p.alcance, p.responsable].join(" ").toLowerCase();
+            return coincideFiltro && (!q || texto.includes(q));
+        });
+    }
+
+    function render() {
+        const lista = visibles();
+        filas.innerHTML = lista.map((p) => `
+            <tr>
+                <td>
+                    <div class="proj-name">${escapar(p.cNombre)}</div>
+                    <div class="proj-desc">${escapar(p.cDescripcion)}</div>
+                </td>
+                <td><span class="badge ${p.ambito}">${ETIQUETA_AMBITO[p.ambito]}</span></td>
+                <td class="alcance">${escapar(p.alcance)}</td>
+                <td class="hide-sm">${escapar(p.responsable)}</td>
+                <td class="hide-sm"><span class="status"><b>${escapar(p.estado)}</b></span></td>
+                <td>
+                    <div class="row-actions">
+                        <button class="link-btn" data-ver="${p.id}">Ver payload</button>
+                        <button class="link-btn" data-editar="${p.id}">Editar</button>
+                    </div>
+                </td>
+            </tr>
+        `).join("");
+
+        vacio.hidden = lista.length > 0;
+    }
+
+    function mostrarToast(texto) {
+        const toast = $("#toast");
+        toast.textContent = texto;
+        toast.classList.add("show");
+        clearTimeout(mostrarToast.timer);
+        mostrarToast.timer = setTimeout(() => toast.classList.remove("show"), 2600);
+    }
+
+    // Tabs
+    document.querySelectorAll(".tab").forEach((tab) => {
+        tab.addEventListener("click", () => {
+            document.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", "false"));
+            tab.setAttribute("aria-selected", "true");
+            filtro = tab.dataset.filtro;
+            render();
+        });
+    });
+
+    $("#busqueda").addEventListener("input", (e) => {
+        busqueda = e.target.value;
+        render();
+    });
+
+    // Cascada académica
+    function llenarFacultades(seleccion = "") {
+        const sel = $("#idFacultad");
+        sel.innerHTML = `<option value="">Seleccioná</option>` +
+            UNIDADES.map((f) => `<option value="${f.id}">${escapar(f.nombre)}</option>`).join("");
+        sel.value = seleccion;
+        llenarEscuelas();
+    }
+
+    function llenarEscuelas(seleccion = "") {
+        const facuId = Number($("#idFacultad").value);
+        const escuelaSel = $("#idEscuela");
+        const facu = UNIDADES.find((f) => f.id === facuId);
+        escuelaSel.innerHTML = `<option value="">Seleccioná</option>` +
+            (facu ? facu.escuelas.map((e) => `<option value="${e.id}">${escapar(e.nombre)}</option>`).join("") : "");
+        escuelaSel.disabled = !facu;
+        escuelaSel.value = seleccion;
+        llenarProgramas();
+    }
+
+    function llenarProgramas(seleccion = "") {
+        const facuId = Number($("#idFacultad").value);
+        const escId = Number($("#idEscuela").value);
+        const facu = UNIDADES.find((f) => f.id === facuId);
+        const escuela = facu?.escuelas.find((e) => e.id === escId);
+        const progSel = $("#idPrograma");
+        progSel.innerHTML = `<option value="">Seleccioná</option>` +
+            (escuela ? escuela.programas.map((p) => `<option value="${p.id}">${escapar(p.nombre)}</option>`).join("") : "");
+        progSel.disabled = !escuela;
+        progSel.value = seleccion;
+        actualizarPayload();
+    }
+
+    $("#idFacultad").addEventListener("change", () => llenarEscuelas());
+    $("#idEscuela").addEventListener("change", () => llenarProgramas());
+
+    // Paneles condicionales
+    function ambitoActual() {
+        return form.querySelector('input[name="ambito"]:checked')?.value || "";
+    }
+
+    function aplicarAmbito() {
+        const ambito = ambitoActual();
+        document.querySelectorAll(".ambito-card").forEach((card) => {
+            card.classList.toggle("checked", card.querySelector("input").checked);
+        });
+        $("#panel-oficina").hidden = ambito !== "OFICINA";
+        $("#panel-unidad").hidden = ambito !== "UNIDAD";
+        $("#panel-personal").hidden = ambito !== "PERSONAL";
+        actualizarPayload();
+    }
+
+    form.querySelectorAll('input[name="ambito"]').forEach((radio) => {
+        radio.addEventListener("change", aplicarAmbito);
+    });
+
+    function construirPayload() {
+        const ambito = ambitoActual();
+        return {
+            cNombre: $("#cNombre").value.trim(),
+            cDescripcion: $("#cDescripcion").value.trim() || null,
+            ambito: ambito || null,
+            idOficina: ambito === "OFICINA" ? (Number($("#idOficina").value) || null) : null,
+            idUnidad: ambito === "UNIDAD" ? (Number($("#idPrograma").value) || null) : null,
+            idUserDueno: ambito === "PERSONAL" ? (Number($("#idUserDueno").value) || null) : null
+        };
+    }
+
+    function pintarPayload() {
+        const payload = construirPayload();
+        const json = JSON.stringify(payload, null, 2);
+        $("#payload").innerHTML = json
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/"([^"]+)":/g, '<span class="k">"$1"</span>:')
+            .replace(/: null/g, ': <span class="n">null</span>');
+    }
+
+    function actualizarPayload() {
+        pintarPayload();
+    }
+
+    ["#cNombre", "#cDescripcion", "#idOficina", "#idPrograma", "#idUserDueno"].forEach((sel) => {
+        const el = $(sel);
+        if (el) el.addEventListener("input", actualizarPayload);
+        if (el) el.addEventListener("change", actualizarPayload);
+    });
+
+    // Validación
+    function marcarError(id, visible) {
+        $(id).classList.toggle("show", visible);
+    }
+
+    function validar() {
+        let ok = true;
+        const ambito = ambitoActual();
+
+        marcarError("#err-nombre", !$("#cNombre").value.trim());
+        if (!$("#cNombre").value.trim()) ok = false;
+
+        marcarError("#err-ambito", !ambito);
+        if (!ambito) ok = false;
+
+        marcarError("#err-oficina", ambito === "OFICINA" && !$("#idOficina").value);
+        if (ambito === "OFICINA" && !$("#idOficina").value) ok = false;
+
+        const unidadOk = $("#idFacultad").value && $("#idEscuela").value && $("#idPrograma").value;
+        marcarError("#err-unidad", ambito === "UNIDAD" && !unidadOk);
+        if (ambito === "UNIDAD" && !unidadOk) ok = false;
+
+        marcarError("#err-personal", ambito === "PERSONAL" && !$("#idUserDueno").value);
+        if (ambito === "PERSONAL" && !$("#idUserDueno").value) ok = false;
+
+        return ok;
+    }
+
+    function alcanceTexto() {
+        const ambito = ambitoActual();
+        if (ambito === "GLOBAL") return "Toda la institución";
+        if (ambito === "OFICINA") return OFICINAS[$("#idOficina").value] || "Oficina sin elegir";
+        if (ambito === "PERSONAL") {
+            const opt = $("#idUserDueno").selectedOptions[0];
+            return opt && opt.value ? `${opt.textContent} (solo dueño)` : "Persona sin elegir";
+        }
+        if (ambito === "UNIDAD") {
+            const texto = (sel) => $(sel).selectedOptions[0]?.textContent || "";
+            const partes = [texto("#idFacultad"), texto("#idEscuela"), texto("#idPrograma")].filter(Boolean);
+            return partes.length ? partes.join(" / ") : "Unidad sin elegir";
+        }
+        return "Sin definir";
+    }
+
+    // Form
+    function abrirFormulario(proyecto = null) {
+        editando = proyecto;
+        $("#dlg-titulo").textContent = proyecto ? "Editar proyecto" : "Nuevo proyecto";
+        $("#cNombre").value = proyecto?.cNombre || "";
+        $("#cDescripcion").value = proyecto?.cDescripcion || "";
+        document.querySelectorAll('input[name="ambito"]').forEach((r) => {
+            r.checked = proyecto ? r.value === proyecto.ambito : false;
+        });
+        $("#idOficina").value = proyecto?.payload?.idOficina || "";
+        $("#idUserDueno").value = proyecto?.payload?.idUserDueno || "";
+        llenarFacultades();
+
+        if (proyecto?.payload?.idUnidad) {
+            for (const facu of UNIDADES) {
+                for (const escuela of facu.escuelas) {
+                    const prog = escuela.programas.find((p) => p.id === proyecto.payload.idUnidad);
+                    if (prog) {
+                        $("#idFacultad").value = facu.id;
+                        llenarEscuelas(escuela.id);
+                        llenarProgramas(prog.id);
+                    }
+                }
+            }
+        }
+
+        marcarError("#err-nombre", false);
+        marcarError("#err-ambito", false);
+        marcarError("#err-oficina", false);
+        marcarError("#err-unidad", false);
+        marcarError("#err-personal", false);
+
+        aplicarAmbito();
+        dialogo.showModal();
+    }
+
+    function cerrar() { dialogo.close(); }
+
+    $("#btn-nuevo").addEventListener("click", () => abrirFormulario());
+    $("#btn-cerrar").addEventListener("click", cerrar);
+    $("#btn-cancelar").addEventListener("click", cerrar);
+    $("#btn-cerrar-payload").addEventListener("click", () => $("#dlg-payload").close());
+    $("#btn-cerrar-payload-2").addEventListener("click", () => $("#dlg-payload").close());
+
+    form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (!validar()) return;
+
+        const payload = construirPayload();
+        const responsable = alcanceTexto();
+
+        if (editando) {
+            Object.assign(editando, {
+                cNombre: payload.cNombre,
+                cDescripcion: payload.cDescripcion || "",
+                ambito: payload.ambito,
+                alcance: responsable,
+                payload
+            });
+            mostrarToast("Proyecto actualizado en la tabla (demo)");
+        } else {
+            PROYECTOS.unshift({
+                id: Date.now(),
+                cNombre: payload.cNombre,
+                cDescripcion: payload.cDescripcion || "",
+                ambito: payload.ambito,
+                alcance: responsable,
+                responsable: "Sin asignar",
+                estado: "Borrador",
+                payload
+            });
+            mostrarToast("Proyecto agregado a la tabla (demo)");
+        }
+
+        render();
+        cerrar();
+    });
+
+    filas.addEventListener("click", (e) => {
+        const ver = e.target.closest("[data-ver]");
+        const editar = e.target.closest("[data-editar]");
+
+        if (ver) {
+            const p = PROYECTOS.find((x) => x.id === Number(ver.dataset.ver));
+            $("#payload-ver").textContent = JSON.stringify(p.payload, null, 2);
+            $("#dlg-payload").showModal();
+        }
+
+        if (editar) {
+            const p = PROYECTOS.find((x) => x.id === Number(editar.dataset.editar));
+            abrirFormulario(p);
+        }
+    });
+
+    llenarFacultades();
+    pintarPayload();
+    render();
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "d160e872-ccc6-4736-9ed9-7d4e1bd19bf7",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "D:\\proyectos\\qr\\DpsecGenseg\\.archify\\architecture-dpsecgenseg-overview-20261129-121951\\candidate.json",
+  "output": "D:\\proyectos\\qr\\DpsecGenseg\\.archify\\architecture-dpsecgenseg-overview-20261129-121951\\dpsecgenseg-overview.html",
+  "specification": {
+    "sha256": "5053b5416fa2d72d00a303da7deca4bbda04643a81571e2f38830a0b61b8dc06",
+    "bytes": 7917
+  },
+  "artifact": {
+    "sha256": "6e237d4a943a47622518e902e865c14a723bd09727e0235e601a9fb35cd1d238",
+    "bytes": 973786
+  }
+}

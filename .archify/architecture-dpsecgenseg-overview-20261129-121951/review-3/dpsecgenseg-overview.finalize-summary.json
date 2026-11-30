@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "D:\\proyectos\\qr\\DpsecGenseg\\.archify\\architecture-dpsecgenseg-overview-20261129-121951\\candidate.json",
+    "sha256": "5053b5416fa2d72d00a303da7deca4bbda04643a81571e2f38830a0b61b8dc06",
+    "bytes": 7917
+  },
+  "artifact": {
+    "path": "D:\\proyectos\\qr\\DpsecGenseg\\.archify\\architecture-dpsecgenseg-overview-20261129-121951\\dpsecgenseg-overview.html",
+    "sha256": "6e237d4a943a47622518e902e865c14a723bd09727e0235e601a9fb35cd1d238",
+    "bytes": 973786
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "D:\\proyectos\\qr\\DpsecGenseg\\.archify\\architecture-dpsecgenseg-overview-20261129-121951\\review-3\\dpsecgenseg-overview.finalize.json",
+    "summaryReceipt": "D:\\proyectos\\qr\\DpsecGenseg\\.archify\\architecture-dpsecgenseg-overview-20261129-121951\\review-3\\dpsecgenseg-overview.finalize-summary.json",
+    "browserCheckReceipt": "D:\\proyectos\\qr\\DpsecGenseg\\.archify\\architecture-dpsecgenseg-overview-20261129-121951\\review-3\\dpsecgenseg-overview.browser-check.json"
+  },
+  "repositoryReferences": {
+    "status": "verified",
+    "revision": "07252b6ca0c7f46a09ced829aee1bce5fb151d69",
+    "count": 17
+  },
+  "codeAnalysisOffer": {
+    "action": "offer-code-analysis",
+    "reason": "Archify’s built-in Architecture Diagnosis adds component findings, a radial star map, and a rotatable 3D view of repository dependencies.",
+    "instruction": "Use the referenced pitch once per repository and wait for consent before starting.",
+    "dependencies": "installed",
+    "diagramButton": true,
+    "quality": "showcase",
+    "start": {
+      "argv": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "C:\\Users\\dlarota\\.agents\\skills\\archify\\bin\\archify.mjs",
+        "start",
+        "D:\\proyectos\\qr\\DpsecGenseg",
+        "--ir",
+        "D:\\proyectos\\qr\\DpsecGenseg\\.archify\\architecture-dpsecgenseg-overview-20261129-121951\\candidate.json",
+        "--quality",
+        "showcase"
+      ]
+    },
+    "reference": "references/delivery-contract.md#architecture-diagnosis-offer"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.3.2",
+    "availableVersion": "3.3.2",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-29T17:20:10.460Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 15549,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  },
+  "visualReviewRecommendation": {
+    "action": "inspect-route-readability",
+    "signals": {
+      "resolvedCrossovers": 2
+    },
+    "reason": "Automated gates passed, but crossings or detours still need perceptual review before claiming visual quality.",
+    "affectedRoutes": {
+      "crossings": [
+        {
+          "left": {
+            "id": "auth-security",
+            "from": "authRoutes",
+            "to": "security",
+            "label": "middleware",
+            "collectionIndex": 5,
+            "artifactIndex": 6
+          },
+          "right": {
+            "id": "repos-prisma",
+            "from": "repos",
+            "to": "prisma",
+            "label": "consultas",
+            "collectionIndex": 14,
+            "artifactIndex": 15
+          },
+          "point": [
+            611.5,
+            538
+          ]
+        },
+        {
+          "left": {
+            "id": "office-security",
+            "from": "officeRoutes",
+            "to": "security",
+            "label": "middleware",
+            "collectionIndex": 7,
+            "artifactIndex": 8
+          },
+          "right": {
+            "id": "acl-repos",
+            "from": "aclRoutes",
+            "to": "repos",
+            "label": "casos de uso",
+            "collectionIndex": 11,
+            "artifactIndex": 12
+          },
+          "point": [
+            567.5,
+            478
+          ]
+        }
+      ],
+      "detours": [],
+      "truncated": false
+    },
+    "hints": [
+      "authRoutes → security crosses repos → prisma: move the node of whichever is a branch, return, or second entrance to the other side of the main path, so that relationship runs through an empty corridor.",
+      "officeRoutes → security crosses aclRoutes → repos: move the node of whichever is a branch, return, or second entrance to the other side of the main path, so that relationship runs through an empty corridor."
+    ],
+    "repair": "Trace these relationships at the desktop viewport. For Architecture, use references/architecture-layout-repair.md: reflow a blocked main path or tangled connected scene, and repair an isolated defect locally only when the surrounding composition is accepted. Preserve all semantic content and user-fixed geometry. Rerun finalize once after the edit."
+  }
+}

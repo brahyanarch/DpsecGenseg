@@ -6,18 +6,19 @@ export class useGetOwnOfficeById {
     constructor(private readonly repo: portOfficeRepository) {}
 
     async execute(context: SecurityContext, idOficina: number) {
-        let office;
         if (context.idOficina !== null) {
             this.ensurePermission(context, "VER_OFICINA_PROPIA");
             this.ensureOwnership(context, idOficina);
-            office = await this.repo.findOwnOfficeById(context, idOficina);
         } else {
             this.ensurePermission(context, "ADM_SYS_PRINCIPAL");
-            office = await this.repo.findActiveOfficeById(idOficina);
         }
-        if (!office) {
+
+        const office = await this.repo.findOfficeWithCountsById(idOficina);
+
+        if (!office || (context.idOficina !== null && !office.lActivo)) {
             throw new appError("40401", "Oficina no encontrada", "Active profile office not found", true);
         }
+
         return office;
     }
 

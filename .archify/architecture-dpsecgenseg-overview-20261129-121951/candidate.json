@@ -1,0 +1,202 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "DpsecGenseg — arquitectura del backend",
+    "locale": "es",
+    "output": ".archify/architecture-dpsecgenseg-overview-20261129-121951/dpsecgenseg-overview.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/brahyanarch/DpsecGenseg.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "07252b6ca0c7f46a09ced829aee1bce5fb151d69"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "cliente",
+      "type": "external",
+      "label": "Cliente / Frontend",
+      "sublabel": "REST · Bearer JWT",
+      "icon": "person",
+      "sources": [
+        { "path": "swagger.yaml", "line": 1, "end_line": 9, "label": "OpenAPI Genseg API" }
+      ]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "API Express",
+      "sublabel": "src/app.ts · :3006",
+      "sources": [
+        { "path": "src/app.ts", "line": 14, "end_line": 30, "label": "bootstrap y rutas" },
+        { "path": "src/server.ts", "line": 4, "end_line": 7, "label": "listen" }
+      ]
+    },
+    {
+      "id": "docs",
+      "type": "frontend",
+      "label": "Swagger UI",
+      "sublabel": "/api-docs · OpenAPI 3.0.3",
+      "sources": [
+        { "path": "src/app.ts", "line": 15, "end_line": 23, "label": "swagger-ui" }
+      ]
+    },
+    {
+      "id": "authRoutes",
+      "type": "backend",
+      "label": "Auth · Usuarios",
+      "sublabel": "/v1/auth · login, invitaciones, /me",
+      "sources": [
+        { "path": "src/modules/user/infrastructure/http/routes/user.routes.ts", "line": 15, "end_line": 30 }
+      ]
+    },
+    {
+      "id": "aclRoutes",
+      "type": "backend",
+      "label": "Access Control",
+      "sublabel": "/v1/access-control · roles y permisos",
+      "sources": [
+        { "path": "src/modules/accessControl/infrastructure/http/routes/accessControl.routes.ts", "line": 10, "end_line": 16 }
+      ]
+    },
+    {
+      "id": "officeRoutes",
+      "type": "backend",
+      "label": "Oficinas",
+      "sublabel": "/v1/oficinas · CRUD",
+      "sources": [
+        { "path": "src/modules/office/infrastructure/http/routes/office.routes.ts", "line": 10, "end_line": 13 }
+      ]
+    },
+    {
+      "id": "security",
+      "type": "security",
+      "label": "Cadena de seguridad",
+      "sublabel": "authenticate → scope → permiso",
+      "explanation": "authenticate valida el JWT; resolveScope vuelve a consultar la asignación activa en la base y arma req.securityContext; checkPermission/checkAnyPermission comparan permisos por nombre.",
+      "sources": [
+        { "path": "src/modules/user/infrastructure/http/middlewares/auth.middleware.ts", "line": 6, "end_line": 22 },
+        { "path": "src/modules/user/infrastructure/http/middlewares/scope.middleware.ts", "line": 6, "end_line": 43 },
+        { "path": "src/modules/user/infrastructure/http/middlewares/permission.middleware.ts", "line": 4, "end_line": 41 }
+      ]
+    },
+    {
+      "id": "jwt",
+      "type": "security",
+      "label": "Servicio JWT",
+      "sublabel": "sign / verify · JWT_SECRET",
+      "sources": [
+        { "path": "src/shared/services/auth.service.ts", "line": 11, "end_line": 21 }
+      ]
+    },
+    {
+      "id": "repos",
+      "type": "backend",
+      "label": "Repositorios Prisma",
+      "sublabel": "3 adaptadores de dominio",
+      "explanation": "Cada módulo implementa su puerto de dominio con un repositorio Prisma: user, office y accessControl.",
+      "sources": [
+        { "path": "src/modules/user/infrastructure/repositories/repo.User.Prisma.ts", "line": 11 },
+        { "path": "src/modules/office/infrastructure/repositories/repo.Office.Prisma.ts", "line": 6 },
+        { "path": "src/modules/accessControl/infrastructure/repositories/repo.AccessControl.Prisma.ts", "line": 7 }
+      ]
+    },
+    {
+      "id": "prisma",
+      "type": "backend",
+      "label": "Prisma Client",
+      "sublabel": "@prisma/client",
+      "sources": [
+        { "path": "src/shared/database/prisma.client.ts", "line": 8, "end_line": 10 }
+      ]
+    },
+    {
+      "id": "postgres",
+      "type": "database",
+      "label": "PostgreSQL",
+      "sublabel": "8 modelos · genseg",
+      "sources": [
+        { "path": "prisma/schema.prisma", "line": 20, "end_line": 558, "label": "modelos" }
+      ]
+    },
+    {
+      "id": "smtp",
+      "type": "external",
+      "label": "Servidor SMTP",
+      "sublabel": "nodemailer · invitaciones y reset",
+      "sources": [
+        { "path": "src/shared/email/email.service.ts", "line": 51, "end_line": 120 }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Backend Express (Node.js + TypeScript)",
+      "wraps": ["api", "docs", "authRoutes", "aclRoutes", "officeRoutes", "security", "jwt", "repos", "prisma"]
+    }
+  ],
+  "connections": [
+    { "id": "cliente-api", "from": "cliente", "to": "api", "label": "HTTPS · Bearer JWT", "variant": "emphasis" },
+    { "id": "api-auth", "from": "api", "to": "authRoutes", "label": "/v1/auth" },
+    { "id": "api-acl", "from": "api", "to": "aclRoutes", "label": "/v1/access-control" },
+    { "id": "api-office", "from": "api", "to": "officeRoutes", "label": "/v1/oficinas" },
+    { "id": "api-docs", "from": "api", "to": "docs", "label": "/api-docs", "variant": "dashed" },
+    { "id": "auth-security", "from": "authRoutes", "to": "security", "label": "middleware" },
+    { "id": "acl-security", "from": "aclRoutes", "to": "security", "label": "middleware" },
+    { "id": "office-security", "from": "officeRoutes", "to": "security", "label": "middleware" },
+    { "id": "security-jwt", "from": "security", "to": "jwt", "label": "verifyToken()" },
+    { "id": "security-prisma", "from": "security", "to": "prisma", "label": "asignación activa" },
+    { "id": "auth-repos", "from": "authRoutes", "to": "repos", "label": "casos de uso" },
+    { "id": "acl-repos", "from": "aclRoutes", "to": "repos", "label": "casos de uso" },
+    { "id": "office-repos", "from": "officeRoutes", "to": "repos", "label": "casos de uso" },
+    { "id": "auth-smtp", "from": "authRoutes", "to": "smtp", "label": "invitación · reset", "variant": "dashed" },
+    { "id": "repos-prisma", "from": "repos", "to": "prisma", "label": "consultas" },
+    { "id": "prisma-postgres", "from": "prisma", "to": "postgres", "label": "TCP :5432" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Estructura",
+      "items": [
+        "Screaming Architecture: módulos user, accessControl, office y project",
+        "Cada módulo separa domain (entidades y puertos), aplication (casos de uso) e infrastructure (HTTP + Prisma)",
+        "src/modules/project está vacío: todavía no tiene archivos"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Superficie HTTP",
+      "items": [
+        "/v1/auth: login, registro, invitaciones, /me, switch-assignment, estados y bajas lógicas",
+        "/v1/access-control: lectura y alta de roles y permisos",
+        "/v1/oficinas: alta, listado, detalle y edición",
+        "Swagger UI en /api-docs, generado desde swagger.yaml (OpenAPI 3.0.3)"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Seguridad",
+      "items": [
+        "authenticate exige Bearer JWT y carga req.user",
+        "resolveScope revalida la asignación activa (activa, vigente, no expirada y con oficina habilitada)",
+        "checkPermission / checkAnyPermission comparan permisos por nombre",
+        "errorHandler centraliza el envelope de error"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Estado y pendientes",
+      "items": [
+        "Working tree sin commitear: estado de oficina (use.UpdateOfficeStatus + swagger)",
+        "errorHandler responde HTTP 401 incluso para errores 403 y 500",
+        "El README expone credenciales de ejemplo en claro"
+      ]
+    }
+  ]
+}
